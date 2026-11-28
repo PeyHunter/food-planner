@@ -127,6 +127,13 @@
       "when": 1795890150915,
       "tag": "0017_recipe_facets",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795893329932,
+      "tag": "0018_plan_meals",
+      "breakpoints": true
     }
   ]
 }

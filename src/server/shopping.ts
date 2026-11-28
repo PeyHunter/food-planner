@@ -2,14 +2,14 @@ import type { Language } from "../shared/profile.ts";
 import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { maxWord, nemligLink, type Remembered } from "../shared/nemlig.ts";
-import type { ShopSection } from "../shared/recipes.ts";
+import type { Meal, ShopSection } from "../shared/recipes.ts";
 import { buildShoppingList, restOfWeek, type ShoppingDay, type ShoppingRecipe, type ShoppingView } from "../shared/shopping.ts";
 import type { Unit } from "../shared/units.ts";
 import { defaultPeople, isDate, mondayOf, weekDates } from "../shared/week.ts";
 import type { AppDependencies } from "./app.ts";
 import { kitchenMember, type MemberEnv } from "./recipes.ts";
 import { sameGroceryAs } from "./same-grocery.ts";
-import { childDays, children, ingredients, planDays, planSides, recipeLines, recipes, shoppingExtras, shoppingTicks } from "./schema.ts";
+import { childMeals, children, ingredients, planItems, planMeals, recipeLines, recipes, shoppingExtras, shoppingTicks } from "./schema.ts";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const maxKey = 120;
@@ -28,30 +28,30 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
   const member = kitchenMember({ database, now });
 
   /** The planned days, each with its dinner and child meals, ready for the list builder. */
-  async function loadDays(kitchenId: string, dates: string[]): Promise<ShoppingDay[]> {
+  async function loadDays(kitchenId: string, dates: string[], meal: Meal = "dinner"): Promise<ShoppingDay[]> {
     if (!dates.length) return [];
     const [dayRows, childRows, sideRows, kids] = await Promise.all([
       db
         .select()
-        .from(planDays)
-        .where(and(eq(planDays.kitchenId, kitchenId), inArray(planDays.date, dates))),
+        .from(planMeals)
+        .where(and(eq(planMeals.kitchenId, kitchenId), eq(planMeals.meal, meal), inArray(planMeals.date, dates))),
       db
-        .select({ childId: childDays.childId, date: childDays.date, kind: childDays.kind, recipeId: childDays.recipeId, name: children.name })
-        .from(childDays)
-        .innerJoin(children, eq(children.id, childDays.childId))
-        .where(and(eq(children.kitchenId, kitchenId), inArray(childDays.date, dates)))
+        .select({ childId: childMeals.childId, date: childMeals.date, kind: childMeals.kind, recipeId: childMeals.recipeId, name: children.name })
+        .from(childMeals)
+        .innerJoin(children, eq(children.id, childMeals.childId))
+        .where(and(eq(children.kitchenId, kitchenId), eq(childMeals.meal, meal), inArray(childMeals.date, dates)))
         .orderBy(asc(children.createdAt), asc(children.id)),
       db
         .select()
-        .from(planSides)
-        .where(and(eq(planSides.kitchenId, kitchenId), inArray(planSides.date, dates)))
-        .orderBy(asc(planSides.position)),
+        .from(planItems)
+        .where(and(eq(planItems.kitchenId, kitchenId), eq(planItems.meal, meal), inArray(planItems.date, dates)))
+        .orderBy(asc(planItems.position)),
       db
         .select({ id: children.id, sameAsDinnerByDefault: children.sameAsDinnerByDefault })
         .from(children)
         .where(eq(children.kitchenId, kitchenId)),
     ]);
-    const recipeIds = [...new Set([...dayRows.map((row) => (row.fromFreezer ? null : row.dinnerRecipeId)), ...sideRows.map((row) => row.recipeId), ...childRows.map((row) => (row.kind === "recipe" ? row.recipeId : null))].filter((id) => id !== null))];
+    const recipeIds = [...new Set([...dayRows.map((row) => (row.fromFreezer ? null : row.recipeId)), ...sideRows.map((row) => row.recipeId), ...childRows.map((row) => (row.kind === "recipe" ? row.recipeId : null))].filter((id) => id !== null))];
     const [recipeRows, lineRows] = recipeIds.length
       ? await Promise.all([
           db
@@ -92,14 +92,14 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
       const row = dayRows.find((day) => day.date === date);
       const meals = childRows.filter((meal) => meal.date === date);
       // A child who eats the dinner by default does so on any day with a dinner and nothing else planned for them.
-      const byDefault = row?.dinnerRecipeId ? kids.filter((kid) => kid.sameAsDinnerByDefault && !meals.some((meal) => meal.childId === kid.id)).length : 0;
+      const byDefault = row?.recipeId ? kids.filter((kid) => kid.sameAsDinnerByDefault && !meals.some((meal) => meal.childId === kid.id)).length : 0;
       return {
         date,
         people: row?.people ?? defaultPeople,
         // A dinner from the freezer is already cooked, so it needs nothing from the shop.
-        dinner: (row?.dinnerRecipeId && !row.fromFreezer && byId.get(row.dinnerRecipeId)) || null,
+        dinner: (row?.recipeId && !row.fromFreezer && byId.get(row.recipeId)) || null,
         // Side dishes only count next to a dinner; one from the freezer still needs its salad bought.
-        sides: row?.dinnerRecipeId ? sideRows.filter((side) => side.date === date).flatMap((side) => byId.get(side.recipeId) ?? []) : [],
+        sides: row?.recipeId ? sideRows.filter((side) => side.date === date).flatMap((side) => byId.get(side.recipeId) ?? []) : [],
         sameAsDinner: meals.filter((meal) => meal.kind === "same-as-dinner").length + byDefault,
         childMeals: meals.flatMap((meal) => {
           const recipe = meal.kind === "recipe" && meal.recipeId ? byId.get(meal.recipeId) : undefined;

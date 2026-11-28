@@ -37,7 +37,7 @@ Status: agreed with the user on 2026-11-28 (grilling session). Replaces the earl
 ## Steps
 
 1. Recipe questions, age-only baby food, hide categories, shelves, the rygbrødsmadder.
-2. Schema: `plan_meals` and `child_meals` keyed by (day, meal). Dinner rows copied over, old tables kept as views for one release. No visible change. Backup check before merge, and the user's OK.
+2. Schema: `plan_meals`, `plan_items` and `child_meals` keyed by (day, meal). Dinner rows copied over and the old tables dropped in the same transaction (the API shape is unchanged, so no views are needed). No visible change. Backup taken 2026-11-28 and the user said OK.
 3. Week screen: Meals switch, lunch and breakfast lines, Leftovers, Runi's lines, people per meal, Fill buttons.
 4. Usual breakfast per person.
 5. Shopping: merged lines, sources on tap, 5% round-down.
