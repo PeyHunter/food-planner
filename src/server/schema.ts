@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { Meal } from "../shared/recipes.ts";
 import { bigint, boolean, check, date, doublePrecision, index, integer, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -256,50 +257,67 @@ export const children = pgTable(
   (table) => [index("children_kitchen").on(table.kitchenId)],
 );
 
-/** A day with no row is empty with the default people count. */
-export const planDays = pgTable(
-  "plan_days",
+const mealColumn = () => text("meal").$type<Meal>().notNull();
+
+/** One meal of one day. A meal with no row is empty with the default people count. Only dinner is used so far. */
+export const planMeals = pgTable(
+  "plan_meals",
   {
     kitchenId: kitchenId(),
     date: date("date", { mode: "string" }).notNull(),
+    meal: mealColumn(),
     people: integer("people").notNull().default(2),
-    dinnerRecipeId: uuid("dinner_recipe_id").references(() => recipes.id, { onDelete: "set null" }),
-    /** The dinner is a portion taken from the freezer: it adds nothing to the shopping list. */
+    recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+    /** The meal is a portion taken from the freezer: it adds nothing to the shopping list. */
     fromFreezer: boolean("from_freezer").notNull().default(false),
-    /** A dinner with no recipe and nothing to buy: out, takeout or other. Null for a normal dinner. */
+    /** A meal with no recipe and nothing to buy: out, takeout or other. Null for a normal meal. */
     awayKind: text("away_kind"),
-    /** Free words for the away dinner, like "At Isabel's". */
+    /** Free words for the away meal, like "At Isabel's". */
     awayNote: text("away_note").notNull().default(""),
+    /** This meal is leftovers from the day before's dinner, and adds this many portions to that dinner. */
+    leftoverPortions: integer("leftover_portions"),
   },
-  (table) => [primaryKey({ columns: [table.kitchenId, table.date] }), check("plan_days_people", sql`${table.people} between 1 and 50`)],
+  (table) => [
+    primaryKey({ columns: [table.kitchenId, table.date, table.meal] }),
+    check("plan_meals_meal", sql`${table.meal} in ('breakfast','lunch','dinner')`),
+    check("plan_meals_people", sql`${table.people} between 1 and 50`),
+    check("plan_meals_leftover_portions", sql`${table.leftoverPortions} >= 1`),
+  ],
 );
 
-/** More dishes for the same dinner, like a salad next to the main dish. */
-export const planSides = pgTable(
-  "plan_sides",
+/** More dishes for the same meal, like a salad next to the dinner, or the madder of a lunch. */
+export const planItems = pgTable(
+  "plan_items",
   {
     kitchenId: kitchenId(),
     date: date("date", { mode: "string" }).notNull(),
+    meal: mealColumn(),
     position: integer("position").notNull(),
     recipeId: recipeId(),
+    /** Null scales with the meal's people; set, it is that many servings (0.5 is one slice of a 2-slice madder). */
+    portions: doublePrecision("portions"),
   },
-  (table) => [primaryKey({ columns: [table.kitchenId, table.date, table.position] })],
+  (table) => [
+    primaryKey({ columns: [table.kitchenId, table.date, table.meal, table.position] }),
+    check("plan_items_meal", sql`${table.meal} in ('breakfast','lunch','dinner')`),
+  ],
 );
 
 /** kind is empty, same-as-dinner or recipe. A recipe row whose recipe was deleted reads as empty. */
-export const childDays = pgTable(
-  "child_days",
+export const childMeals = pgTable(
+  "child_meals",
   {
     childId: uuid("child_id")
       .notNull()
       .references(() => children.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
+    meal: mealColumn(),
     kind: text("kind").notNull(),
     recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
     /** The meal is a portion taken from her own freezer: it adds nothing to the shopping list. */
     fromFreezer: boolean("from_freezer").notNull().default(false),
   },
-  (table) => [primaryKey({ columns: [table.childId, table.date] })],
+  (table) => [primaryKey({ columns: [table.childId, table.date, table.meal] }), check("child_meals_meal", sql`${table.meal} in ('breakfast','lunch','dinner')`)],
 );
 
 /** childId null is the adults' rule. op is at-least or at-most; what is a main type or a tag. */
