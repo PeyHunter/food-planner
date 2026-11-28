@@ -147,7 +147,7 @@ export function toShoppingDays(plan: PlannerDay[], children: PlannerChild[], byI
 }
 
 /** Ingredients the shopping list would buy more of than the planned meals use. */
-function leftoverIngredients(plan: PlannerDay[], children: PlannerChild[], byId: Map<string, PlannerRecipe>) {
+export function leftoverIngredients(plan: PlannerDay[], children: PlannerChild[], byId: Map<string, PlannerRecipe>) {
   return new Set(
     buildShoppingList(toShoppingDays(plan, children, byId))
       .flatMap((section) => section.lines)

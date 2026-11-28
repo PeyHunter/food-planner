@@ -559,4 +559,14 @@ export const danish: Record<string, string> = {
   "Pick a category.": "Vælg en kategori.",
   "Say if it is hidden.": "Sig, om den er skjult.",
   "The source link must start with https://": "Kildelinket skal starte med https://",
+
+  // Lunch and breakfast on the Week
+  "Nothing to fill. Every lunch is already planned.": "Intet at fylde. Hver frokost er allerede planlagt.",
+  "No lunch recipes yet. Give a recipe the Lunch meal.": "Ingen frokostopskrifter endnu. Giv en opskrift måltidet Frokost.",
+  "Filled 1 lunch": "Fyldte 1 frokost",
+  "Filled {n} lunches": "Fyldte {n} frokoster",
+  "1 with leftovers": "1 med rester",
+  "{n} with leftovers": "{n} med rester",
+  "1 lunch still empty: give more recipes the Lunch meal.": "1 frokost er stadig tom: giv flere opskrifter måltidet Frokost.",
+  "{n} lunches still empty: give more recipes the Lunch meal.": "{n} frokoster er stadig tomme: giv flere opskrifter måltidet Frokost.",
 };
