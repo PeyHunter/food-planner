@@ -9,7 +9,7 @@ import type { Database } from "./db.ts";
 import { fetchDishPhoto, fetchPublic, pageTimeoutMs, type OpenUrl } from "./link-recipe.ts";
 import type { PhotoStore } from "./photos.ts";
 import { insertRecipe, kitchenMember, type MemberEnv, type Tx } from "./recipes.ts";
-import { kitchenSeeds, kitchens, photos, recipes } from "./schema.ts";
+import { kitchenSeeds, kitchens, photos, recipeTypes, recipes } from "./schema.ts";
 
 /** Locks the kitchen row so two adds at once can't both go in. */
 async function lockKitchen(tx: Tx, kitchenId: string) {
@@ -50,9 +50,15 @@ export async function addRygbrodOnce(
     const [done] = await tx.select().from(kitchenSeeds).where(and(eq(kitchenSeeds.kitchenId, kitchenId), eq(kitchenSeeds.seed, rygbrodSeed)));
     if (done) return undefined;
     const have = new Set((await tx.select({ title: recipes.title }).from(recipes).where(eq(recipes.kitchenId, kitchenId))).map((row) => row.title.toLowerCase()));
+    // A kitchen that already wrote "rygbrødsmadder" keeps its spelling instead of getting a second category.
+    const spelling = new Map(
+      (await tx.selectDistinct({ type: recipeTypes.type }).from(recipeTypes).innerJoin(recipes, eq(recipes.id, recipeTypes.recipeId)).where(eq(recipes.kitchenId, kitchenId))).map(
+        (row) => [row.type.toLowerCase(), row.type],
+      ),
+    );
     const inserted: { recipeId: string; imageUrl: string }[] = [];
     for (const recipe of list) {
-      const input = recipe[language];
+      const input = { ...recipe[language], types: recipe[language].types.map((type) => spelling.get(type.toLowerCase()) ?? type) };
       if (have.has(input.title.toLowerCase())) continue;
       have.add(input.title.toLowerCase());
       inserted.push({ recipeId: await insertRecipe(tx, kitchenId, null, input), imageUrl: recipe.imageUrl });

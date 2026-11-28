@@ -33,7 +33,7 @@ test("rygbrødsmadder go in once, skip titles the kitchen has, and get their pho
   const base = rygbrodRecipes[0]!;
   const named = (title: string, imageUrl: string): RygbrodRecipe => ({ imageUrl, da: { ...base.da, title }, en: { ...base.en, title } });
   const list = [named("Æggemad med tomat", "https://example.com/egg.jpg"), named("Sildemad", "https://example.com/broken.jpg"), named("Tunmousse", "https://example.com/tun.jpg")];
-  await call("/api/recipes", "POST", { ...toast, title: "tunmousse" });
+  await call("/api/recipes", "POST", { ...toast, title: "tunmousse", types: ["rygbrødsmadder"] });
   const store = photoStore(await mkdtemp(join(inject("scratchDir"), "rygbrod-")));
 
   const first = await addRygbrodOnce(app.database, store, kitchenId, "en", { list, open });
@@ -51,6 +51,10 @@ test("rygbrødsmadder go in once, skip titles the kitchen has, and get their pho
     { title: "tunmousse", meals: ["breakfast"], source_url: null, main: false },
     { title: "Æggemad med tomat", meals: ["lunch"], source_url: base.en.sourceUrl, main: true },
   ]));
+
+  // The kitchen's own spelling of the category is reused, so there is one shelf, not two.
+  const types = await app.query<{ type: string }>(`select distinct type from recipe_types where type ilike 'rygbrødsmadder' order by type`);
+  expect(types).toEqual([{ type: "rygbrødsmadder" }]);
 
   // Deleted ones don't come back: the seed is recorded.
   await app.query(`delete from recipes where title = 'Sildemad'`);
