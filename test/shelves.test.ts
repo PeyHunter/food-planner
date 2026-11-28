@@ -30,8 +30,10 @@ const book = [
 ];
 const ids = (list: { id: string }[]) => list.map((each) => each.id);
 
+const grownUps = book.filter((each) => each.ageFromMonths == null);
+
 test("shelves come from the answers: meals, big custom categories, the child, the freezer", () => {
-  const rows = shelves(book, { hidden: [], childName: "Runi Lee" });
+  const rows = shelves(grownUps, { hidden: [], child: { name: "Runi Lee", recipes: book } });
   expect(rows.map((row) => row.id)).toEqual(["meal:breakfast", "meal:lunch", "type:Rygbrødsmadder", "child", "freezer"]);
   expect(ids(rows[0]!.recipes)).toEqual(["Porridge", "Omelette"]);
   expect(ids(rows[1]!.recipes)).toEqual(["Omelette", ...ids(madder)]);
@@ -39,10 +41,11 @@ test("shelves come from the answers: meals, big custom categories, the child, th
   // Tapas has only two recipes, so no shelf of its own.
   expect(rows[3]).toMatchObject({ label: "{name}'s food", values: { name: "Runi Lee" } });
   expect(ids(rows[3]!.recipes)).toEqual(["Carrot mash"]);
-  expect(ids(rows[4]!.recipes)).toEqual(["Lasagne", "Carrot mash"]);
+  // Baby food stays on her own shelf, not on the grown-ups' freezer shelf.
+  expect(ids(rows[4]!.recipes)).toEqual(["Lasagne"]);
 });
 
 test("no child shelf without kids, no shelf for a hidden category, and no empty shelves", () => {
   expect(shelves(book, { hidden: ["Rygbrødsmadder"] }).map((row) => row.id)).toEqual(["meal:breakfast", "meal:lunch", "freezer"]);
-  expect(shelves([recipe("Plain dinner")], { hidden: [], childName: "Vilje" })).toEqual([]);
+  expect(shelves([recipe("Plain dinner")], { hidden: [], child: { name: "Vilje", recipes: [recipe("Plain dinner")] } })).toEqual([]);
 });

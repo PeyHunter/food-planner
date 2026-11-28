@@ -56,8 +56,12 @@ export function RecipeList() {
     listHiddenCategories().then(setHiddenTypes, () => {});
   }, []);
 
-  const rows = useMemo(() => shelves(everything, { hidden: hiddenTypes, childName: kidNames.length ? kidNames.join(" & ") : undefined }), [everything, hiddenTypes, kidNames]);
-  const shelf = rows.find((row) => row.id === shelfId);
+  const rows = useMemo(
+    () => shelves(recipes ?? [], { hidden: hiddenTypes, child: kidNames.length ? { name: kidNames.join(" & "), recipes: everything } : undefined }),
+    [recipes, everything, hiddenTypes, kidNames],
+  );
+  // Shelves are hidden while searching, so a picked shelf must not keep filtering then.
+  const shelf = q ? undefined : rows.find((row) => row.id === shelfId);
   const chips = useMemo(() => chipsFor(recipes ?? []).filter((chip) => !hiddenTypes.includes(chip.value)), [recipes, hiddenTypes]);
   const shown = useMemo(() => filterBook(shelf?.recipes ?? recipes ?? [], chosen), [shelf, recipes, chosen]);
   const ideas = useMemo(
