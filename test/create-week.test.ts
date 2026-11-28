@@ -20,7 +20,7 @@ const dish = (title: string, types: string[] = [], extra: Partial<PlannerRecipe>
   ageToMonths: null,
   ...extra,
 });
-const forRuni = (title: string, types: string[] = [], extra: Partial<PlannerRecipe> = {}) => dish(title, types, { tags: ["for Runi"], ...extra });
+const forRuni = (title: string, types: string[] = [], extra: Partial<PlannerRecipe> = {}) => dish(title, types, { ageFromMonths: 6, ageToMonths: 36, ...extra });
 const emptyWeek = (kids = [runi]): PlannerDay[] =>
   weekDates(monday).map((date) => ({ date, people: 2, dinner: null, children: Object.fromEntries(kids.map((kid) => [kid.id, { kind: "empty" as const }])) }));
 const rule = (childId: string | null, op: Rule["op"], n: number, what: string): Rule => ({ id: `${childId}:${op}:${what}`, childId, op, n, what });
@@ -190,7 +190,8 @@ test("plans a week from 200 recipes within 100 ms", () => {
   }));
   const recipes = Array.from({ length: 200 }, (_, index) =>
     dish(`Recipe ${index}`, [types[index % 5]!], {
-      tags: index % 4 === 0 ? ["for Runi"] : index % 3 === 0 ? ["freezable"] : [],
+      tags: index % 4 === 0 ? [] : index % 3 === 0 ? ["freezable"] : [],
+      ...(index % 4 === 0 ? { ageFromMonths: 6, ageToMonths: 36 } : {}),
       lastMadeOn: index % 7 === 0 ? "2026-02-25" : null,
       lines: Array.from({ length: 8 }, (_, line) => ({ amount: 100 + line * 30, unit: "g" as const, ingredient: ingredients[(index * 3 + line) % 40]! })),
     }),

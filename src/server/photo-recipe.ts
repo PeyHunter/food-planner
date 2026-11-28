@@ -177,6 +177,7 @@ export function toDraft(output: unknown, knownTags: readonly string[] = builtInT
     description: text(raw.description).slice(0, 2000),
     feeds,
     minutes: Number.isInteger(raw.minutes) && (raw.minutes as number) >= 1 && (raw.minutes as number) <= maxMinutes ? (raw.minutes as number) : null,
+    meals: ["dinner"],
     types: mainTypes.filter((type) => list(raw.mainTypes).includes(type)),
     tags: [...new Set(list(raw.tags).map((tag) => spelling.get(text(tag).toLowerCase())).filter((tag) => tag !== undefined))].slice(0, 10),
     ageFromMonths: null,
@@ -359,6 +360,7 @@ export function createPhotoRecipeRoutes({ database, now, photoRecipeClient, open
       if (output === undefined) return c.json({ error: noRecipeHere }, 422);
       const draft = toDraft(output, tags);
       if (!draft.recipe.lines.length && !draft.recipe.steps.length) return c.json({ error: noRecipeHere }, 422);
+      draft.recipe.sourceUrl = page.url.href;
       const source = `From ${page.url.href}`;
       draft.recipe.description = [draft.recipe.description?.slice(0, 1990 - source.length), source].filter(Boolean).join("\n\n");
       if (!dishPhoto) draft.notes.push("We couldn't get a picture of the dish from that page. Add one when you've made it.");

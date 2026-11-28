@@ -7,7 +7,7 @@ import { e2ePasswords } from "./passwords.ts";
 const shotsDir = process.env.SHOTS_DIR;
 test.skip(!shotsDir, "Only runs with SHOTS_DIR set (the CI screenshot step)");
 
-const recipe = (title: string, feeds: number, types: string[], tags: string[]) => ({ title, feeds, types, tags, ageFromMonths: null, ageToMonths: null, lines: [], steps: [] });
+const recipe = (title: string, feeds: number, types: string[], tags: string[], baby = false) => ({ title, feeds, types, tags, ageFromMonths: baby ? 6 : null, ageToMonths: baby ? 36 : null, lines: [], steps: [] });
 
 test("capture the screens for review", async ({ page }) => {
   mkdirSync(shotsDir!, { recursive: true });
@@ -51,7 +51,7 @@ test("capture the screens for review", async ({ page }) => {
 
   await seed(recipe(grownUp, 4, ["Meat", "Fish", "Vegetables"], [`grown ${stamp}`]), "#8a5a44");
   await seed(recipe(`Plain pasta ${stamp}`, 4, ["Vegetarian"], [`grown ${stamp}`]));
-  const runiId = await seed(recipe(runi, 2, ["Fish", "Vegetables"], ["for Runi", "freezable"]), "#f08a5d");
+  const runiId = await seed(recipe(runi, 2, ["Fish", "Vegetables"], ["freezable"], true), "#f08a5d");
 
   // 01: the recipes grid, at iPhone size and then at a narrow 320px width.
   await shot("01-recipes-grid", async () => {

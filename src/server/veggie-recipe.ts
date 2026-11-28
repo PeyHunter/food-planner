@@ -160,6 +160,7 @@ export function createVeggieRecipeRoutes({ database, now, photoRecipeClient }: A
       const kept = draft.recipe.types.filter((type): type is MainType => type === "Vegetarian" || type === "Vegetables");
       draft.recipe.types = mainTypes.filter((type) => type === "Vegetarian" || kept.includes(type));
       if (!draft.recipe.title) draft.recipe.title = row.title;
+      draft.recipe.meals = summary!.meals;
       draft.notes = draft.notes.filter((note) => !note.startsWith("We couldn't read a name"));
       return c.json({ ...draft, dishPhoto: null } satisfies PhotoRecipeDraft);
     } catch (error) {

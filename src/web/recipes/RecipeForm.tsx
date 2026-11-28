@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { currentLanguage, t } from "../i18n.ts";
-import { builtInTags, kidTags, mainTypes, type IngredientSuggestion, type MainType, type PhotoRecipeDraft, type RecipeInput } from "../../shared/recipes.ts";
+import { builtInTags, kidTags, meals, sortCategories, type IngredientSuggestion, type MainType, type Meal, type PhotoRecipeDraft, type RecipeInput } from "../../shared/recipes.ts";
 import { isUnit, units } from "../../shared/units.ts";
 import { didYouMean, guessShopSection } from "../../shared/groceries.ts";
-import { tagLabel } from "../kids/labels.ts";
-import { useKidNames, useKids } from "../kitchen.ts";
-import { createRecipe, deleteRecipe, getRecipe, go, listCategories, suggestIngredients, updateRecipe, uploadPhoto } from "./api.ts";
+import { useKids } from "../kitchen.ts";
+import { createRecipe, deleteRecipe, getRecipe, go, listCategories, listHiddenCategories, suggestIngredients, updateRecipe, uploadPhoto } from "./api.ts";
 import { sectionColour } from "./section-colour.ts";
 
 // Form fields hold text while typing; they become numbers on save.
@@ -15,11 +14,15 @@ type Draft = {
   description: string;
   feeds: string;
   minutes: string;
+  meals: Meal[];
+  sourceUrl: string | null;
   types: MainType[];
   tags: string[];
   otherTags: string;
   ageFrom: string;
   ageTo: string;
+  /** For: Baby. Only then do the ages count. */
+  baby: boolean;
   lines: LineDraft[];
   steps: string[];
 };
@@ -27,7 +30,7 @@ type Draft = {
 // The unit starts as "—" and stays so until picked: an amount alone asks for a unit, never becomes a guessed "1 g".
 const emptyLine = (): LineDraft => ({ amount: "", unit: "", ingredient: "", note: "" });
 const isEmptyLine = (line: LineDraft) => !line.amount && !line.ingredient && !line.note && !line.unit;
-const blank: Draft = { title: "", description: "", feeds: "4", minutes: "", types: [], tags: [], otherTags: "", ageFrom: "", ageTo: "", lines: [emptyLine()], steps: [""] };
+const blank: Draft = { title: "", description: "", feeds: "4", minutes: "", meals: ["dinner"], sourceUrl: null, types: [], tags: [], otherTags: "", ageFrom: "", ageTo: "", baby: false, lines: [emptyLine()], steps: [""] };
 
 const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((value) => value !== item) : [...list, item]);
 const numberOrNull = (text: string) => (text.trim() === "" ? null : Number(text.replace(",", ".")));
@@ -42,10 +45,12 @@ function toInput(draft: Draft): RecipeInput {
     description: draft.description,
     feeds: Number(draft.feeds),
     minutes: numberOrNull(draft.minutes),
+    meals: draft.meals,
+    sourceUrl: draft.sourceUrl,
     types: draft.types,
     tags: [...new Set([...draft.tags, ...otherTags])],
-    ageFromMonths: numberOrNull(draft.ageFrom),
-    ageToMonths: numberOrNull(draft.ageTo),
+    ageFromMonths: draft.baby ? numberOrNull(draft.ageFrom) : null,
+    ageToMonths: draft.baby ? numberOrNull(draft.ageTo) : null,
     lines: draft.lines
       .filter((line) => line.ingredient.trim() || line.amount.trim())
       .map((line) => {
@@ -58,12 +63,14 @@ function toInput(draft: Draft): RecipeInput {
   };
 }
 
-/** What a new recipe starts with, e.g. from "+ New recipe for Runi". */
+const mealLabel: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
+
+/** What a new recipe starts with, e.g. from "+ New recipe for Runi": a start age makes it baby food. */
 export type Prefill = { tags: string[]; ageFrom: string };
 
 function startDraft({ tags, ageFrom }: Prefill): Draft {
   const isBuiltIn = (tag: string) => (builtInTags as readonly string[]).includes(tag);
-  return { ...blank, tags: tags.filter(isBuiltIn), otherTags: tags.filter((tag) => !isBuiltIn(tag)).join(", "), ageFrom };
+  return { ...blank, tags: tags.filter(isBuiltIn), otherTags: tags.filter((tag) => !isBuiltIn(tag)).join(", "), ageFrom, baby: ageFrom !== "" };
 }
 
 /** A recipe read from photos, to check before saving. The photos can be kept in the gallery. */
@@ -86,6 +93,8 @@ function photoDraft({ recipe }: FromPhoto): Draft {
     description: recipe.description ?? "",
     feeds: String(recipe.feeds),
     minutes: recipe.minutes == null ? "" : String(recipe.minutes),
+    meals: recipe.meals,
+    sourceUrl: recipe.sourceUrl ?? null,
     types: recipe.types,
     tags: recipe.tags.filter(isBuiltIn),
     otherTags: recipe.tags.filter((tag) => !isBuiltIn(tag)).join(", "),
@@ -97,9 +106,9 @@ function photoDraft({ recipe }: FromPhoto): Draft {
 export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Prefill; fromPhoto?: FromPhoto }) {
   const [draft, setDraft] = useState<Draft | undefined>(id ? undefined : fromPhoto ? photoDraft(fromPhoto) : start ? startDraft(start) : blank);
   const [categories, setCategories] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState("");
   const kids = useKids();
-  const kidNames = useKidNames();
   const [keepPhotos, setKeepPhotos] = useState(true);
   const [started] = useState(() => startPhoto(fromPhoto));
   const [photo, setPhoto] = useState<File | undefined>(started);
@@ -110,6 +119,7 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
 
   useEffect(() => {
     listCategories().then(setCategories, () => {});
+    listHiddenCategories().then(setHidden, () => {});
   }, []);
 
   useEffect(() => {
@@ -121,11 +131,14 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
           description: recipe.description,
           feeds: String(recipe.feeds),
           minutes: recipe.minutes === null ? "" : String(recipe.minutes),
+          meals: recipe.meals,
+          sourceUrl: recipe.sourceUrl,
           types: recipe.types,
           tags: recipe.tags.filter((tag) => (builtInTags as readonly string[]).includes(tag)),
           otherTags: recipe.tags.filter((tag) => !(builtInTags as readonly string[]).includes(tag)).join(", "),
           ageFrom: recipe.ageFromMonths === null ? "" : String(recipe.ageFromMonths),
           ageTo: recipe.ageToMonths === null ? "" : String(recipe.ageToMonths),
+          baby: recipe.ageFromMonths !== null || recipe.ageToMonths !== null,
           lines: [
             ...recipe.lines.map((line) => ({ amount: line.amount === null ? "" : String(line.amount), unit: line.unit ?? "", ingredient: line.ingredient.name, note: line.note })),
             emptyLine(),
@@ -148,7 +161,12 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
   const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
   const setLine = (index: number, change: Partial<LineDraft>) => set({ lines: draft.lines.map((line, at) => (at === index ? { ...line, ...change } : line)) });
   const setStep = (index: number, text: string) => set({ steps: draft.steps.map((step, at) => (at === index ? text : step)) });
-  const customCategories = [...new Set([...categories, ...draft.types])].filter((type) => !(mainTypes as readonly string[]).includes(type)).sort((a, b) => a.localeCompare(b));
+  // A hidden category stays on the recipe but isn't offered.
+  const shownTypes = sortCategories([...categories, ...draft.types]).filter((type) => !hidden.includes(type));
+  const toggleMeal = (meal: Meal) => {
+    const next = toggle(draft.meals, meal);
+    if (next.length) set({ meals: meals.filter((each) => next.includes(each)) });
+  };
   const addCategory = () => {
     const value = newCategory.trim();
     if (!value) return;
@@ -241,14 +259,20 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
       </div>
 
       <fieldset>
-        <legend>{t("Categories")}</legend>
-        <div className="chips">
-          {mainTypes.map((type) => (
-            <button key={type} type="button" className="chip" aria-pressed={draft.types.includes(type)} onClick={() => set({ types: toggle(draft.types, type) })}>
-              {t(type)}
+        <legend>{t("Meal")}</legend>
+        <div className="chips" role="group" aria-label={t("Meal")}>
+          {meals.map((meal) => (
+            <button key={meal} type="button" className="chip" aria-pressed={draft.meals.includes(meal)} onClick={() => toggleMeal(meal)}>
+              {t(mealLabel[meal])}
             </button>
           ))}
-          {customCategories.map((type) => (
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{t("Main")}</legend>
+        <div className="chips" role="group" aria-label={t("Main")}>
+          {shownTypes.map((type) => (
             <button key={type} type="button" className="chip" aria-pressed={draft.types.includes(type)} onClick={() => set({ types: toggle(draft.types, type) })}>
               {t(type)}
             </button>
@@ -274,12 +298,49 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
         </div>
       </fieldset>
 
+      {kids && (
+        <fieldset>
+          <legend>{t("For")}</legend>
+          <div className="chips" role="group" aria-label={t("For")}>
+            <button type="button" className="chip" aria-pressed={!draft.baby} onClick={() => set({ baby: false })}>
+              {t("Everyone")}
+            </button>
+            <button type="button" className="chip" aria-pressed={draft.baby} onClick={() => set({ baby: true, ageFrom: draft.ageFrom || "6", ageTo: draft.ageTo || "36" })}>
+              {t("Baby")}
+            </button>
+          </div>
+          {draft.baby && (
+            <div className="row ages">
+              <label>
+                {t("From (months)")}
+                <input type="number" inputMode="numeric" min={0} max={240} value={draft.ageFrom} onChange={(event) => set({ ageFrom: event.target.value })} />
+              </label>
+              <label>
+                {t("to (months)")}
+                <input type="number" inputMode="numeric" min={0} max={240} value={draft.ageTo} onChange={(event) => set({ ageTo: event.target.value })} />
+              </label>
+            </div>
+          )}
+        </fieldset>
+      )}
+
+      <fieldset>
+        <legend>{t("Freezes")}</legend>
+        <div className="chips" role="group" aria-label={t("Freezes")}>
+          {[true, false].map((yes) => (
+            <button key={String(yes)} type="button" className="chip" aria-pressed={draft.tags.includes("freezable") === yes} onClick={() => set({ tags: yes ? [...new Set([...draft.tags, "freezable"])] : draft.tags.filter((tag) => tag !== "freezable") })}>
+              {yes ? t("Yes") : t("No")}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
       <fieldset>
         <legend>{t("Tags")}</legend>
         <div className="chips">
-          {builtInTags.filter((tag) => kids || !kidTags.includes(tag)).map((tag) => (
+          {builtInTags.filter((tag) => tag !== "freezable" && (kids || !kidTags.includes(tag))).map((tag) => (
             <button key={tag} type="button" className="chip" aria-pressed={draft.tags.includes(tag)} onClick={() => set({ tags: toggle(draft.tags, tag) })}>
-              {tagLabel(tag, kidNames)}
+              {t(tag)}
             </button>
           ))}
         </div>
@@ -288,22 +349,6 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
           <input value={draft.otherTags} onChange={(event) => set({ otherTags: event.target.value })} placeholder={t("quick, summer")} />
         </label>
       </fieldset>
-
-      {kids && (
-        <fieldset>
-          <legend>{t("For babies and kids (leave empty if not)")}</legend>
-          <div className="row ages">
-            <label>
-              {t("Suits babies from (months)")}
-              <input type="number" inputMode="numeric" min={0} max={240} value={draft.ageFrom} onChange={(event) => set({ ageFrom: event.target.value })} />
-            </label>
-            <label>
-              {t("to (months)")}
-              <input type="number" inputMode="numeric" min={0} max={240} value={draft.ageTo} onChange={(event) => set({ ageTo: event.target.value })} />
-            </label>
-          </div>
-        </fieldset>
-      )}
 
       <fieldset>
         <legend>{t("Ingredients")}</legend>

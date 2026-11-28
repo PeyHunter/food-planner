@@ -3,6 +3,7 @@ import { HomeTab } from "../home/HomeTab.tsx";
 import { LinkRecipeScreen } from "./LinkRecipeScreen.tsx";
 import { SaveShared } from "./SaveShared.tsx";
 import { CanMakeScreen } from "./CanMakeScreen.tsx";
+import { CategoriesScreen } from "./CategoriesScreen.tsx";
 import { FreezerScreen } from "./FreezerScreen.tsx";
 import { IngredientsScreen } from "./IngredientsScreen.tsx";
 import { PhotoRecipeScreen } from "./PhotoRecipeScreen.tsx";
@@ -16,6 +17,7 @@ type Route =
   | { screen: "list" }
   | { screen: "new"; start: Prefill }
   | { screen: "ingredients" }
+  | { screen: "categories" }
   | { screen: "from-photo" }
   | { screen: "from-link" }
   | { screen: "freezer" }
@@ -25,7 +27,7 @@ type Route =
   | { screen: "vegetarian"; id: string }
   | { screen: "save"; token: string };
 
-// #/recipes (the Recipes tab: grid or book), #/recipes/list (the same tab, grid view), #/recipes/new[?tag=for Runi&from=7], #/recipes/ingredients, #/recipes/from-photo, #/recipes/from-link, #/recipes/freezer, #/recipes/can-make, #/recipes/<id>, #/recipes/<id>/edit, #/recipes/<id>/vegetarian, #/recipes/save/<share token>
+// #/recipes (the Recipes tab: grid or book), #/recipes/list (the same tab, grid view), #/recipes/new[?from=7], #/recipes/ingredients, #/recipes/categories, #/recipes/from-photo, #/recipes/from-link, #/recipes/freezer, #/recipes/can-make, #/recipes/<id>, #/recipes/<id>/edit, #/recipes/<id>/vegetarian, #/recipes/save/<share token>
 function readRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
   const [, section, id, action] = path.split("/");
@@ -35,7 +37,7 @@ function readRoute(hash: string): Route {
     return { screen: "new", start: { tags: params.getAll("tag"), ageFrom: params.get("from") ?? "" } };
   }
   if (id === "save" && action) return { screen: "save", token: action };
-  if (id === "list" || id === "ingredients" || id === "from-photo" || id === "from-link" || id === "freezer" || id === "can-make") return { screen: id };
+  if (id === "list" || id === "ingredients" || id === "categories" || id === "from-photo" || id === "from-link" || id === "freezer" || id === "can-make") return { screen: id };
   if (action === "edit" || action === "vegetarian") return { screen: action, id };
   return { screen: "recipe", id, week: new URLSearchParams(query).get("week") };
 }
@@ -59,6 +61,7 @@ export function RecipesScreen() {
     <div className="recipes">
       {route.screen === "new" && <RecipeForm start={route.start} />}
       {route.screen === "ingredients" && <IngredientsScreen />}
+      {route.screen === "categories" && <CategoriesScreen />}
       {route.screen === "from-photo" && <PhotoRecipeScreen />}
       {route.screen === "from-link" && <LinkRecipeScreen />}
       {route.screen === "freezer" && <FreezerScreen />}

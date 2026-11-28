@@ -10,7 +10,6 @@ import { isBabyOnly, suggestSwaps } from "../shared/rule-swaps.ts";
 import { checkRules, ruleOps, ruleSentence, type ChildMeal, type PlanDay, type Rule, type RuleOp } from "../shared/rules.ts";
 import {
   awayKinds,
-  childRecipeTag,
   defaultPeople,
   isChildRecipe,
   isDate,
@@ -31,7 +30,7 @@ import type { Unit } from "../shared/units.ts";
 import type { AppDependencies } from "./app.ts";
 import { addChildPortions, takeChildPortion } from "./child-freezer.ts";
 import { addPortions, freezerCounts, takePortion, type Queries } from "./freezer.ts";
-import { kitchenMember, recipeSummaries, type MemberEnv } from "./recipes.ts";
+import { hiddenCategoryList, kitchenMember, recipeSummaries, type MemberEnv } from "./recipes.ts";
 import { childDays, childFreezerPortions, children, ingredients, planDays, planSides, recipeLines, recipeTypes, recipes, rules } from "./schema.ts";
 import { sameGroceryAs } from "./same-grocery.ts";
 
@@ -139,7 +138,6 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
     );
     const byId = new Map(summaries.map((summary) => [summary.id, summary]));
     const forChildren = new Set(recipeRows.filter((row) => row.ageFrom !== null || row.ageTo !== null).map((row) => row.id));
-    for (const summary of summaries) if (summary.tags.includes(childRecipeTag)) forChildren.add(summary.id);
     const babyOnly = new Set(recipeRows.filter((row) => isBabyOnly(row.ageTo)).map((row) => row.id));
 
     const days = dates.map((date) => {
@@ -212,12 +210,14 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
   async function loadWeek(kitchenId: string, monday: string, today: string, language: Language = "en"): Promise<WeekView> {
     const { kids, summaries, forChildren, babyOnly, days, plan, ordered, childNames, freezer, childFreezer, categories } = await loadPlan(kitchenId, monday);
     const statuses = checkRules(ordered, plan);
+    const hiddenCategories = await hiddenCategoryList(database, kitchenId);
 
     return {
       monday,
       days,
       children: kids as Child[],
-      categories,
+      categories: categories.filter((type) => !hiddenCategories.includes(type)),
+      hiddenCategories,
       rules: statuses.map((status) => ({ ...status, sentence: ruleSentence(status, status.childId ? childNames[status.childId]! : translate(language, "Adults"), language) })),
       suggestions: suggestSwaps({
         rules: ordered,

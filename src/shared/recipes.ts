@@ -14,9 +14,14 @@ export function sortCategories(types: string[]): string[] {
   return [...builtIns, ...custom];
 }
 
-export const builtInTags = ["freezable", "kid-friendly", "for Runi"] as const;
+export const builtInTags = ["freezable", "kid-friendly"] as const;
 /** Tags that only make sense in a kitchen with children. */
-export const kidTags: readonly string[] = ["kid-friendly", "for Runi"];
+export const kidTags: readonly string[] = ["kid-friendly"];
+
+/** The meals a recipe can suit. Stored in recipes.meals, so never rename one. */
+export const meals = ["breakfast", "lunch", "dinner"] as const;
+export type Meal = (typeof meals)[number];
+export const isMeal = (value: unknown): value is Meal => (meals as readonly unknown[]).includes(value);
 
 /** In the order the shop walk goes. Keys are stored in ingredients.shop_section, so never rename one; only add. */
 export const shopSections = ["Vegetables", "Bread", "Dairy", "Meat & fish", "Dry goods", "Tins & jars", "Spices & sauces", "Frozen", "Drinks", "Other"] as const;
@@ -32,6 +37,7 @@ export type RecipeSummary = {
   minutes: number | null;
   ageFromMonths: number | null;
   ageToMonths: number | null;
+  meals: Meal[];
   types: MainType[];
   tags: string[];
   mainPhoto: Photo | null;
@@ -51,6 +57,7 @@ export type Cook = { id: string; madeOn: string; by: string; photos: Photo[] };
 export type Recipe = RecipeSummary & {
   /** A few lines about the dish, e.g. the intro from a recipe book. Empty if none. */
   description: string;
+  sourceUrl: string | null;
   lines: RecipeLine[];
   steps: string[];
   photos: Photo[];
@@ -68,6 +75,10 @@ export type RecipeInput = {
   feeds: number;
   /** Left out means unknown. */
   minutes?: number | null;
+  /** At least one. */
+  meals: Meal[];
+  /** The web page it came from. Left out means none. */
+  sourceUrl?: string | null;
   types: MainType[];
   tags: string[];
   ageFromMonths: number | null;

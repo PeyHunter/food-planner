@@ -1,6 +1,6 @@
 import type { Ingredient, IngredientRow, IngredientSettings, IngredientSuggestion, PhotoRecipeDraft, Recipe, RecipeInput, RecipeSummary, ShareLink, SharedRecipe } from "../../shared/recipes.ts";
 import type { Idea } from "../../shared/can-make.ts";
-import { childRecipeTag, type FreezerItem } from "../../shared/week.ts";
+import { isChildRecipe, type FreezerItem } from "../../shared/week.ts";
 import { locale, t } from "../i18n.ts";
 
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -21,8 +21,8 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export const listRecipes = (q: string) => call<RecipeSummary[]>(`/api/recipes?q=${encodeURIComponent(q)}`);
-/** The grown-ups' recipe book: Runi's own recipes (tagged "for Runi") live on the Runi & kids tab instead. */
-export const listBookRecipes = async (q: string) => (await listRecipes(q)).filter((recipe) => !recipe.tags.includes(childRecipeTag));
+/** The grown-ups' recipe book: child recipes (with an age range) live on the kids tab instead. */
+export const listBookRecipes = async (q: string) => (await listRecipes(q)).filter((recipe) => !isChildRecipe(recipe));
 export const getRecipe = (id: string) => call<Recipe>(`/api/recipes/${id}`);
 export const createRecipe = (input: RecipeInput) => call<{ id: string }>("/api/recipes", json("POST", input));
 export const updateRecipe = (id: string, input: RecipeInput) => call<{ id: string }>(`/api/recipes/${id}`, json("PUT", input));
@@ -36,8 +36,11 @@ export const getFreezer = () => call<FreezerItem[]>("/api/freezer");
 /** A negative `add` takes portions out. */
 export const addToFreezer = (recipeId: string, add: number) => call<{ count: number }>(`/api/freezer/${recipeId}`, json("POST", { add }));
 export const suggestIngredients = (q: string) => call<IngredientSuggestion[]>(`/api/ingredients?q=${encodeURIComponent(q)}`);
-/** Every built-in type first, then custom categories used in this kitchen. */
+/** Every built-in type first, then custom categories used in this kitchen, minus the hidden ones. */
 export const listCategories = () => call<string[]>("/api/categories");
+export const listHiddenCategories = () => call<string[]>("/api/categories/hidden");
+/** Returns the hidden list after the change. */
+export const setCategoryHidden = (category: string, hidden: boolean) => call<string[]>("/api/categories/hidden", json("PUT", { category, hidden }));
 /** Recipes found on the web that use the ingredients the cook has; the server searches, so this can take about 20 seconds. */
 export const findIdeas = (have: string[]) => call<{ ideas: Idea[] }>("/api/recipes/ideas-from-web", json("POST", { have }));
 

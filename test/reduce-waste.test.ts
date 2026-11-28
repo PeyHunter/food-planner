@@ -80,7 +80,7 @@ test("never breaks a rule that is met now", () => {
 
 test("leaves out child recipes, dishes already in the week, and leftovers with no pack size", () => {
   const cake = dish("Carrot cake", [[carrots, 400]]);
-  const mash = dish("Carrot mash", [[carrots, 300]], { tags: ["for Runi"] });
+  const mash = dish("Carrot mash", [[carrots, 300]], { ageFromMonths: 6, ageToMonths: 36 });
   const days = week([cake]);
   days[3]!.children.runi = { kind: "recipe", dish: mash };
   expect(reduceWaste(input({ days, recipes: [cake, mash] })).swap).toBeNull();

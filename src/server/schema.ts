@@ -168,13 +168,21 @@ export const recipes = pgTable(
     minutes: integer("minutes"),
     ageFromMonths: integer("age_from_months"),
     ageToMonths: integer("age_to_months"),
+    /** Which meals it suits: breakfast, lunch and/or dinner. Never empty. */
+    meals: text("meals").array().notNull().default(sql`'{dinner}'::text[]`),
+    /** The web page the recipe came from, if any. */
+    sourceUrl: text("source_url"),
     /** Null while the recipe isn't shared. Turning sharing off clears it, so an old link never works again. */
     shareToken: text("share_token").unique(),
     createdBy: createdBy(),
     createdAt: at("created_at").notNull().defaultNow(),
     updatedAt: at("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("recipes_kitchen").on(table.kitchenId), check("recipes_feeds_positive", sql`${table.feeds} > 0`)],
+  (table) => [
+    index("recipes_kitchen").on(table.kitchenId),
+    check("recipes_feeds_positive", sql`${table.feeds} > 0`),
+    check("recipes_meals_valid", sql`cardinality(${table.meals}) > 0 and ${table.meals} <@ array['breakfast','lunch','dinner']::text[]`),
+  ],
 );
 
 export const recipeTypes = pgTable("recipe_types", { recipeId: recipeId(), type: text("type").notNull() }, (table) => [
@@ -382,3 +390,11 @@ export const aiCalls = pgTable(
   },
   (table) => [index("ai_calls_created").on(table.createdAt)],
 );
+
+/** Categories a kitchen has hidden from the form, filters and shelves. Recipes keep them. */
+export const hiddenCategories = pgTable("hidden_categories", { kitchenId: kitchenId(), category: text("category").notNull() }, (table) => [
+  primaryKey({ columns: [table.kitchenId, table.category] }),
+]);
+
+/** Seeds already given to a kitchen (e.g. "rygbrod-2026-11"), so each goes in once even if its recipes are deleted. */
+export const kitchenSeeds = pgTable("kitchen_seeds", { kitchenId: kitchenId(), seed: text("seed").notNull() }, (table) => [primaryKey({ columns: [table.kitchenId, table.seed] })]);
