@@ -39,7 +39,7 @@ async function loggedIn() {
     return Object.fromEntries(list.sections.flatMap((section) => section.lines).map((one) => [one.ingredient.name, one.amount]));
   };
   const lunchOn = () => call("/api/kitchen/meals", "PUT", { lunch: true });
-  return { call, create, week, shopping, lunchOn };
+  return { app, call, create, week, shopping, lunchOn };
 }
 
 test("Meals start with dinner only, and the switch turns lunch and breakfast on and off", async () => {
@@ -50,6 +50,13 @@ test("Meals start with dinner only, and the switch turns lunch and breakfast on 
   expect(await (await call("/api/kitchen/meals")).json()).toEqual({ lunch: true, breakfast: true });
   expect((await call("/api/kitchen/meals", "PUT", { lunch: "yes" })).status).toBe(400);
   expect(await (await call("/api/kitchen/meals", "PUT", { lunch: false, breakfast: false })).json()).toEqual({ lunch: false, breakfast: false });
+});
+
+test("a kitchen's meals always hold dinner and nothing else", async () => {
+  const { app } = await loggedIn();
+  expect((await app.query("select meals from kitchens"))[0]).toEqual({ meals: ["dinner"] });
+  await expect(app.query("update kitchens set meals = '{lunch}'")).rejects.toThrow(/kitchens_meals/);
+  await expect(app.query("update kitchens set meals = '{dinner,snack}'")).rejects.toThrow(/kitchens_meals/);
 });
 
 test("a kitchen with the meals off gets exactly the dinner week, and lunch routes say it is off", async () => {
