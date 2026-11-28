@@ -4,6 +4,7 @@ import { kidsTabLabel } from "../kids/labels.ts";
 import { useKidNames } from "../kitchen.ts";
 import { formatMinutes, type RecipeSummary } from "../../shared/recipes.ts";
 import { isChildRecipe } from "../../shared/week.ts";
+import { shelves, type Shelf } from "../../shared/shelves.ts";
 import { listHiddenCategories, listRecipes } from "./api.ts";
 import { chipsFor, filterBook, sameChip, type Chip } from "./book.ts";
 import { Plate } from "./BrowseScreen.tsx";
@@ -19,7 +20,10 @@ const byLeastRecent = (a: RecipeSummary, b: RecipeSummary) => (a.lastMadeOn ?? "
 export function RecipeList() {
   const [q, setQ] = useState("");
   const [recipes, setRecipes] = useState<RecipeSummary[]>();
+  // Every recipe, the kids' too: the child's shelf needs them.
+  const [everything, setEverything] = useState<RecipeSummary[]>([]);
   const [hiddenTypes, setHiddenTypes] = useState<string[]>([]);
+  const [shelfId, setShelfId] = useState<string>();
   const [chosen, setChosen] = useState<Chip[]>([]);
   const [problem, setProblem] = useState<string>();
   // The kids' own recipes live on the kids tab; the list only says how many it leaves out.
@@ -35,6 +39,7 @@ export function RecipeList() {
           if (!current) return;
           const book = found.filter(isAdult);
           setRecipes(book);
+          setEverything(found);
           setHidden(found.length - book.length);
           setProblem(undefined);
         },
@@ -51,8 +56,10 @@ export function RecipeList() {
     listHiddenCategories().then(setHiddenTypes, () => {});
   }, []);
 
+  const rows = useMemo(() => shelves(everything, { hidden: hiddenTypes, childName: kidNames.length ? kidNames.join(" & ") : undefined }), [everything, hiddenTypes, kidNames]);
+  const shelf = rows.find((row) => row.id === shelfId);
   const chips = useMemo(() => chipsFor(recipes ?? []).filter((chip) => !hiddenTypes.includes(chip.value)), [recipes, hiddenTypes]);
-  const shown = useMemo(() => filterBook(recipes ?? [], chosen), [recipes, chosen]);
+  const shown = useMemo(() => filterBook(shelf?.recipes ?? recipes ?? [], chosen), [shelf, recipes, chosen]);
   const ideas = useMemo(
     () =>
       (recipes ?? [])
@@ -67,6 +74,7 @@ export function RecipeList() {
   return (
     <section className="recipe-list">
       <input type="search" className="search" placeholder={t("Search by name or ingredient")} aria-label={t("Search recipes")} value={q} onChange={(event) => setQ(event.target.value)} />
+      {rows.length > 0 && !q && <Shelves rows={rows} chosen={shelfId} onPick={(id) => setShelfId((current) => (current === id ? undefined : id))} />}
       {recipes && recipes.length > 0 && (
         <div className="chips" role="group" aria-label="Filter recipes">
           {chips.map((chip) => (
@@ -139,3 +147,26 @@ export function RecipeList() {
   );
 }
 
+/** The shelves as a row of cards; tapping one shows only its recipes in the grid, tapping it again shows all. */
+function Shelves({ rows, chosen, onPick }: { rows: Shelf[]; chosen: string | undefined; onPick: (id: string) => void }) {
+  return (
+    <ul className="shelves" aria-label={t("Shelves")}>
+      {rows.map((row) => (
+        <li key={row.id}>
+          <button type="button" className="shelf" aria-pressed={row.id === chosen} onClick={() => onPick(row.id)}>
+            <span className="shelf-photos" aria-hidden="true">
+              {row.recipes
+                .filter((recipe) => recipe.mainPhoto)
+                .slice(0, 3)
+                .map((recipe) => (
+                  <img key={recipe.id} src={recipe.mainPhoto!.url} alt="" loading="lazy" />
+                ))}
+            </span>
+            <strong>{t(row.label, row.values)}</strong>
+            <span className="sticker white">{row.recipes.length}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
