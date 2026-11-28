@@ -1,82 +1,44 @@
-# Plan: breakfast and lunch
+# Plan: breakfast, lunch and smarter recipes
 
-Status: proposed. Not built yet. Dinner stays the only meal until someone turns the others on.
+Status: agreed with the user on 2026-11-28 (grilling session). Replaces the earlier proposal. Ships in six steps, one PR each.
 
-## Goal
+## Recipes
 
-Let a kitchen plan breakfast and lunch on any day, without changing how dinner works today. Each kitchen decides per meal whether it wants it. A kitchen that never turns them on sees exactly what it sees now.
+- Every recipe answers four questions on the form, each a row of buttons:
+  - **Meal**: Breakfast, Lunch, Dinner (one or more). Existing recipes start as Dinner.
+  - **Main**: the categories (built-in five plus the kitchen's own).
+  - **For**: Everyone, or Baby with an age range in months.
+  - **Freezes**: Yes or No (the `freezable` tag underneath).
+- **Age marks baby food, nothing else.** The `for Runi` tag goes. Tagged recipes without a range get 6 to 36 months.
+- **Hide categories.** A kitchen can hide any category, built-in ones too. Hidden ones leave the form, filters and shelves. Recipes keep them, so unhiding brings everything back. A rule on a hidden category shows a plain warning.
+- **Shelves build themselves** on the Recipes tab from those answers: Breakfasts, Lunches, each category with a few recipes (Rygbrødsmadder), the baby's food, Freezer friendly.
+- **Rygbrødsmadder in every kitchen**, added once (a kitchen that deletes one does not get it back): smørbønne- og sardinmos (sardines without tomato), plantepostej med rødbeder, sildemad med æg, æggemad med tomat, tunmousse, vegetarisk hønsesalat, laks med rygeost, avocado med æg. Each feeds 1 person (2 slices), Meal Lunch, category Rygbrødsmadder. Each keeps its web source link. The server downloads the source's dish photo to the photo volume; photos are never committed to the repo, and can be replaced any time.
 
-## Data
+## Week
 
-Today a plan row is one day: `plan_days(kitchen_id, date, people, dinner_recipe_id, from_freezer)`. The column name already says dinner, so the cheapest clean step is a `meal` column and a wider key.
-
-```sql
--- new table, copied from plan_days
-plan_meals(
-  kitchen_id uuid not null references kitchens(id) on delete cascade,
-  date date not null,
-  meal text not null,              -- 'dinner' | 'lunch' | 'breakfast'
-  people int not null default 2,
-  recipe_id uuid references recipes(id) on delete set null,  -- was dinner_recipe_id
-  from_freezer boolean not null default false,
-  primary key (kitchen_id, date, meal)
-)
-```
-
-A kitchen setting says which meals it plans:
-
-```sql
-alter table kitchens add column meals text[] not null default '{dinner}';
-```
-
-Child meals get the same shape: `child_meals(child_id, date, meal, kind, recipe_id, from_freezer)`.
-
-Migration, in one transaction:
-1. Create `plan_meals` and `child_meals`.
-2. Copy every `plan_days` row as `meal = 'dinner'`; copy every `child_days` row the same way.
-3. Keep `plan_days` and `child_days` as views over `meal = 'dinner'` for one release, so old code and old phones keep working.
-4. Drop the views and the old tables in the next release.
-
-Every existing row becomes a dinner row, so no plan is lost and no shopping list changes.
-
-## API
-
-Keep the current dinner routes and add a meal to the path:
-
-- `PUT /api/plan/days/:date/meals/:meal` with `{ recipeId, fromFreezer, people }`.
-- `PUT /api/plan/days/:date/meals/:meal/children/:childId`.
-- `GET /api/plan/weeks/:monday` returns `meals: { dinner, lunch?, breakfast? }` per day. The old `dinner` field stays for one release.
-
-Validation is the same as today. A meal that the kitchen has not turned on returns 400 with a plain message.
+- A **Meals** switch per kitchen turns Lunch and Breakfast on. Off by default.
+- Day card: dinner big on top, then lunch and breakfast as smaller lines under it. Each meal has its own − N + people count.
+- **Lunch** shows Monday to Friday; Saturday and Sunday can be added. A lunch holds several recipes (default two different madder per person), each editable.
+- **Leftovers** (lunch and dinner) has two parts: *from last night* adds the chosen number of portions to that dinner; *from the freezer* takes one portion out and buys nothing.
+- **Fill empty lunches** and **New lunch week**: leftovers when the dinner before can stretch (stew, soup, pasta, freezable), otherwise two different madder, never the same as yesterday, preferring madder that use up food already bought. Plain code, no AI. Always editable.
+- **Breakfast**: each person has a usual breakfast that repeats all 7 days. Any day can be changed or skipped. Peyton: 3 eggs, 150 g Greek yogurt. Ronja: 3 eggs, 150 g vegan yogurt.
+- **Runi** gets breakfast and lunch lines with her dinner choices (her recipe, same as adults mashed, leftovers, her freezer) and a usual breakfast, empty until set.
+- Rules and Create week stay dinner only.
 
 ## Shopping
 
-The list builder already takes a set of planned dinners with people counts. Change it to take `(recipe, people, meal)` rows and sum them all. Same ingredient names still merge; pack rounding and leftovers do not change.
+- Every meal merges into one line per item ("4 packs of 10 eggs"). Tap a line to see the days and recipes it comes from.
+- Round down when you would be short by 5% or less, and say so ("2 eggs short").
 
-`Same as dinner, mashed` keeps its +0.5 portion rule, but only for dinner. Breakfast and lunch child meals add nothing unless a kitchen asks for it later.
+## Freezer
 
-## Rules
+- One Freezer screen with a Kitchen | child switch.
 
-A rule gets an optional `meal` scope, default `dinner`, so the existing rules keep counting dinners only. The rules card groups by meal when more than one meal is on. `Create week` fills dinner first; a second button fills lunch and breakfast once the kitchen turns them on.
+## Steps
 
-## UI
-
-- Week screen: each day card gets a quiet `+ Lunch` / `+ Breakfast` row under dinner when the kitchen has them on. Meals are collapsed by default.
-- A small "Meals" setting (in the name menu or Week settings) toggles breakfast and lunch per kitchen.
-- The day picker is unchanged; it already picks a recipe. It just writes the chosen meal.
-- The recipe page's "Add to week" asks which meal when more than one is on.
-
-## Phases
-
-1. Schema + copy + API with dinner only. No visible change. Tests prove the copied rows and the old routes still match.
-2. Kitchen setting and the week UI for lunch and breakfast.
-3. Shopping sums every meal; rules can scope to a meal.
-4. Create week can fill lunch and breakfast.
-
-Each phase ships on its own. If phase 2 is not wanted, phase 1 can sit unused.
-
-## Risks
-
-- Two meals using the same recipe on one day double the shopping amounts. That is correct, but the list should show which day each line came from.
-- The small cluster stores one row per meal per day per kitchen. At three meals, seven days and a handful of kitchens this is still tiny.
-- Old phones that keep the old bundle for a week will read the dinner views. Keep the views for at least one release.
+1. Recipe questions, age-only baby food, hide categories, shelves, the rygbrødsmadder.
+2. Schema: `plan_meals` and `child_meals` keyed by (day, meal). Dinner rows copied over, old tables kept as views for one release. No visible change. Backup check before merge, and the user's OK.
+3. Week screen: Meals switch, lunch and breakfast lines, Leftovers, Runi's lines, people per meal, Fill buttons.
+4. Usual breakfast per person.
+5. Shopping: merged lines, sources on tap, 5% round-down.
+6. One Freezer screen.

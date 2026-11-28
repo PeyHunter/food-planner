@@ -88,7 +88,7 @@ From the user after seeing the designs. Full notes in `docs/design-feedback-2026
 - **Recipe photos swipe inline** on the recipe page: the main photo and the gallery are one horizontal strip. A tap still opens the full-screen viewer.
 - **Each child has her own freezer.** The Kids tab shows what is in it, what can be frozen for her (her freezable recipes), and a button to put a portion in. A child's week meal can be taken "from her freezer", which takes one portion out and adds nothing to the shopping list.
 - **Two more kitchens without kids**: Anna D + Mathias and Anna A + Jacob, two logins each, made at startup when their passwords are set.
-- **Breakfast and lunch** are planned, not built. `docs/plans/meal-types.md` has the data, API, UI, shopping and rules path.
+- **Breakfast and lunch**: see the 2026-11-28 notes.
 
 ## Notes 2026-11-25 (overrides anything above that disagrees)
 
@@ -109,3 +109,13 @@ Deploy like tech-update (`~/tech-update/deploy`, `.github/workflows`): Argo CD a
 Secret `food-planner-secrets` (already sealed and live) has keys `POSTGRES_PASSWORD`, `SESSION_SECRET`, `PEYTON_PASSWORD`, `RONJA_PASSWORD`, `ANTHROPIC_API_KEY`, and (optional) `APP_SECRET_KEY`. Never commit secrets: the repo is public.
 
 The cluster is small (k3s-1 has 2 CPU and 3.7 GiB with ~63% RAM used). Keep requests low. Storage is local-path. kubectl only works over `ssh peyton@100.96.98.57` with `export KUBECONFIG=$HOME/.kube/config`. Reading cluster secrets is refused by auto mode, so don't try.
+
+## Notes 2026-11-28 (overrides anything above that disagrees)
+
+Agreed in a grilling session. Full plan and build order in `docs/plans/meal-types.md`.
+
+- Recipes answer four questions: Meal (breakfast, lunch, dinner), Main (categories), For (everyone or a baby age range), Freezes. The `for Runi` tag is gone; the age range alone marks baby food.
+- A kitchen can hide any category, built-in ones too. The Recipes tab shows shelves built from the four answers.
+- Every kitchen gets eight rygbrødsmadder once, with photos downloaded from their source pages (never committed).
+- Breakfast and lunch are optional per kitchen. Lunch is picked per day (several madder, leftovers, or the freezer) with Fill buttons; breakfast is a usual per person that repeats every day.
+- The shopping list merges every meal, shows where a line comes from, and rounds down when short by 5% or less.
