@@ -9,7 +9,31 @@ export const awayKinds = ["out", "takeout", "other"] as const;
 export type AwayKind = (typeof awayKinds)[number];
 export type Away = { kind: AwayKind; note: string };
 export type ChildDayKind = "empty" | "same-as-dinner" | "recipe";
-export type ChildDay = { childId: string; kind: ChildDayKind; recipe: RecipeSummary | null; fromFreezer: boolean };
+export type ChildMealView = { kind: ChildDayKind; recipe: RecipeSummary | null; fromFreezer: boolean };
+/** The child's dinner; lunch and breakfast are there only when the kitchen plans that meal. */
+export type ChildDay = ChildMealView & { childId: string; lunch?: ChildMealView; breakfast?: ChildMealView };
+/** The meals besides dinner that a kitchen can turn on. */
+export const smallMeals = ["lunch", "breakfast"] as const;
+export type SmallMealName = (typeof smallMeals)[number];
+/** One dish of a lunch or breakfast. Null portions feed the meal's people. */
+export type MealItem = { position: number; recipe: RecipeSummary; portions: number | null };
+/**
+ * A lunch or breakfast: dishes, leftovers from the dinner the night before, one portion from the freezer, or away.
+ * planned: the meal has a row; a weekend lunch shows only once added, and Fill empty lunches skips planned ones.
+ */
+export type SmallMeal = {
+  planned: boolean;
+  people: number;
+  items: MealItem[];
+  /** This meal is leftovers, and the dinner the night before makes this many more portions. */
+  leftoverPortions: number | null;
+  fromFreezer: boolean;
+  /** The dish taken from the freezer; null otherwise. */
+  recipe: RecipeSummary | null;
+  away: Away | null;
+  /** The dinner the night before when it can give leftovers (a planned recipe, not from the freezer); null otherwise. */
+  lastNight: RecipeSummary | null;
+};
 export type WeekDay = {
   date: string;
   people: number;
@@ -23,6 +47,10 @@ export type WeekDay = {
   /** Each child eating "Same as dinner, mashed" adds half a portion. */
   extraPortions: number;
   children: ChildDay[];
+  /** Only when the kitchen plans lunch. */
+  lunch?: SmallMeal;
+  /** Only when the kitchen plans breakfast. */
+  breakfast?: SmallMeal;
 };
 export type WeekRule = RuleStatus & { sentence: string };
 export type WeekView = {
@@ -55,6 +83,9 @@ export const maxPeople = 50;
 export const maxSides = 4;
 export const maxAwayNote = 60;
 export const sameAsDinnerPortion = 0.5;
+export const maxMealItems = 8;
+/** Madder: one recipe feeds one person with two slices, so a slice is half a portion. */
+export const slicesPerPortion = 2;
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
