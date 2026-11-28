@@ -1,21 +1,33 @@
 import { useEffect, useState } from "react";
-import type { Language, Profile, ProfileChange } from "../../shared/profile.ts";
+import type { KitchenMeals, Language, Profile, ProfileChange } from "../../shared/profile.ts";
 import { t, switchLanguage } from "../i18n.ts";
-import { getProfile, saveProfile } from "./api.ts";
+import { getMeals, getProfile, saveMeals, saveProfile } from "./api.ts";
 import { NemligSettings } from "./NemligSettings.tsx";
 import { SecuritySettings } from "../security/SecuritySettings.tsx";
 import "./profile.css";
 
 const languageNames: Record<Language, string> = { en: "English", da: "Dansk" };
 
-/** #/profile: your language, the kitchen's settings (children, nemlig.com delivery), passkeys, devices, activity, and logging out. */
+/** #/profile: your language, the kitchen's settings (children, meals, nemlig.com delivery), passkeys, devices, activity, and logging out. */
 export function ProfileScreen({ onBack, onLogOut }: { onBack: () => void; onLogOut: () => void }) {
   const [profile, setProfile] = useState<Profile>();
+  const [meals, setMeals] = useState<KitchenMeals>();
   const [problem, setProblem] = useState<string>();
 
   useEffect(() => {
     getProfile().then(setProfile, (error: Error) => setProblem(error.message));
+    getMeals().then(setMeals, (error: Error) => setProblem(error.message));
   }, []);
+
+  const saveMeal = async (change: Partial<KitchenMeals>) => {
+    setProblem(undefined);
+    setMeals((shown) => shown && { ...shown, ...change });
+    try {
+      setMeals(await saveMeals(change));
+    } catch (error) {
+      setProblem((error as Error).message);
+    }
+  };
 
   const save = async (change: ProfileChange) => {
     setProblem(undefined);
@@ -62,6 +74,21 @@ export function ProfileScreen({ onBack, onLogOut }: { onBack: () => void; onLogO
             </label>
             <p className="hint">{t("Shows the kids tab, child meals and child rules. You can name the child on the kids tab.")}</p>
           </section>
+
+          {meals && (
+            <section className="card" aria-label={t("Meals")}>
+              <h3>{t("Meals")}</h3>
+              <label className="toggle">
+                <input type="checkbox" role="switch" checked={meals.lunch} onChange={(event) => void saveMeal({ lunch: event.target.checked })} />
+                <span>{t("Plan lunch")}</span>
+              </label>
+              <label className="toggle">
+                <input type="checkbox" role="switch" checked={meals.breakfast} onChange={(event) => void saveMeal({ breakfast: event.target.checked })} />
+                <span>{t("Plan breakfast")}</span>
+              </label>
+              <p className="hint">{t("Dinner is always on. Lunch and breakfast show under each dinner on the Week, and go on the shopping list.")}</p>
+            </section>
+          )}
 
           <section className="card">
             <h3>nemlig.com</h3>
