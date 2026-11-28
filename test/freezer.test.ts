@@ -13,6 +13,7 @@ const week = ["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-0
 const recipe = (title: string, extra: Partial<RecipeInput> = {}): RecipeInput => ({
   title,
   feeds: 4,
+  meals: ["dinner"],
   types: ["Fish"],
   tags: ["freezable"],
   ageFromMonths: null,
@@ -126,7 +127,7 @@ test("Create week leaves a freezer night alone", async () => {
 test("a child's recipe never goes in the kitchen freezer, and the kitchen list leaves out any already there", async () => {
   const { app, call, create, freezer, weekView } = await loggedIn();
   const grownUp = await create(recipe("Fish pie"));
-  const forRuni = await create(recipe("Leverpostej", { tags: ["freezable", "for Runi"] }));
+  const forRuni = await create(recipe("Leverpostej", { tags: ["freezable"], ageFromMonths: 6, ageToMonths: 36 }));
   const aged = await create(recipe("Baby mash", { tags: ["freezable"], ageFromMonths: 6, ageToMonths: 12 }));
 
   for (const id of [forRuni, aged]) {

@@ -29,11 +29,13 @@ export type WeekView = {
   monday: string;
   days: WeekDay[];
   children: Child[];
-  /** Every category in the kitchen: built-in types first, then custom ones alphabetically. */
+  /** Every category the kitchen hasn't hidden: built-in types first, then custom ones alphabetically. */
   categories: string[];
+  /** Categories the kitchen hid. A rule on one of them gets a warning. */
+  hiddenCategories: string[];
   rules: WeekRule[];
   suggestions: Suggestion[];
-  /** Recipes meant for a child: tag "for Runi" or an age range. */
+  /** Recipes meant for a child: those with an age range. */
   childRecipes: RecipeSummary[];
   /** Dishes with portions in the freezer, for planning a night "from the freezer". */
   freezer: FreezerItem[];
@@ -46,10 +48,8 @@ export type FreezerItem = { recipe: RecipeSummary; count: number };
 /** What Create week put in, so the phone can undo just that, and a short note on how the rules came out. */
 export type CreatedWeek = { fills: { date: string; childId: string | null; recipeId: string; sameAsDinner?: true }[]; note: string };
 
-export const childRecipeTag = "for Runi";
-/** A child's recipe: tagged "for Runi" or with an age range. Only the child's own freezer and lists take these. */
-export const isChildRecipe = (recipe: { tags: string[]; ageFromMonths: number | null; ageToMonths: number | null }) =>
-  recipe.tags.includes(childRecipeTag) || recipe.ageFromMonths !== null || recipe.ageToMonths !== null;
+/** A child's recipe: one with an age range. Only the child's own freezer and lists take these. */
+export const isChildRecipe = (recipe: { ageFromMonths: number | null; ageToMonths: number | null }) => recipe.ageFromMonths !== null || recipe.ageToMonths !== null;
 export const defaultPeople = 2;
 export const maxPeople = 50;
 export const maxSides = 4;

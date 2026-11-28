@@ -15,7 +15,7 @@ test("Runi's own freezer holds her food, and a week meal can come from it", asyn
   await expect(page.getByRole("heading", { name: "Hi Peyton" })).toBeVisible();
 
   const made = await page.request.post("/api/recipes", {
-    data: { title, feeds: 2, types: ["Vegetarian"], tags: ["freezable", "for Runi"], ageFromMonths: null, ageToMonths: null, lines: [], steps: [] },
+    data: { title, feeds: 2, types: ["Vegetarian"], tags: ["freezable"], ageFromMonths: 6, ageToMonths: 36, lines: [], steps: [] },
   });
   expect(made.ok()).toBe(true);
 

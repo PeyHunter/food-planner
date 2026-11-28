@@ -39,22 +39,21 @@ test("set Runi's birthday, add a 6-12 month recipe and see it fit her age", asyn
 
   await page.getByRole("link", { name: "+ New recipe for Runi Lee" }).click();
   await expect(page.getByRole("heading", { name: "New recipe" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "for Runi" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Suits babies from (months)")).toHaveValue("7");
+  await expect(page.getByRole("group", { name: "For" }).getByRole("button", { name: "Baby" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("From (months)")).toHaveValue("7");
   await page.getByLabel("Name").fill(title);
   await page.getByRole("button", { name: "Vegetables" }).click();
-  await page.getByLabel("Suits babies from (months)").fill("6");
+  await page.getByLabel("From (months)").fill("6");
   await page.getByLabel("to (months)").fill("12");
   await page.getByRole("button", { name: "Save recipe" }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await expect(page.getByText("For 6–12 months")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^(Runi Lee|Kids)$/ }).click();
-  // Tagged "for Runi" and fits her age: in her own list, which comes first.
+  // Its age range fits her: in her own list, which comes first.
   const fits = page.getByRole("list", { name: "Runi Lee's recipes" });
   await expect(fits.getByRole("link", { name: new RegExp(title) })).toContainText("For 6–12 months");
   await expect(page.locator(".kid-recipes h2").first()).toHaveText("Runi Lee's recipes");
-  await expect(page.getByRole("list", { name: "Also fits Runi Lee's age" }).getByRole("link", { name: new RegExp(title) })).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: process.env.KIDS_SHOT ?? "test-results/kids.png", fullPage: true });
 

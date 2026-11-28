@@ -5,10 +5,8 @@ import type { Child } from "./week.ts";
 export type ChildView = Child & { ageMonths: number | null };
 export type ChildRecipe = RecipeSummary & { ageFromMonths: number | null; ageToMonths: number | null };
 export type ChildRecipes = {
-  /** Her own recipes: tagged "for Runi", minus any whose age range doesn't hold her age today. */
+  /** Her own recipes: those with an age range that holds her age today (all of them while the birthday isn't set). */
   hers: ChildRecipe[];
-  /** The other recipes whose age range holds her age today. Empty while the birthday isn't set. */
-  fitsAge: ChildRecipe[];
 };
 /** sameAsDinnerByDefault is left as it is when not sent. */
 export type ChildInput = { name: string; birthday: string | null; sameAsDinnerByDefault?: boolean };

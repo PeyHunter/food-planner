@@ -6,9 +6,8 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { kidTags, mainTypes, shopSections, sortCategories, type Cook, type Ingredient, type IngredientRow, type IngredientSettings, type Photo, type Recipe, type RecipeInput, type RecipeSummary, type ShareLink, type SharedRecipe, type ShopSection, sharePhotoMedia } from "../shared/recipes.ts";
+import { isMeal, kidTags, mainTypes, meals as mealOrder, shopSections, sortCategories, type Cook, type Ingredient, type IngredientRow, type IngredientSettings, type Photo, type Recipe, type RecipeInput, type RecipeSummary, type ShareLink, type SharedRecipe, type ShopSection, sharePhotoMedia } from "../shared/recipes.ts";
 import { isUnit } from "../shared/units.ts";
-import { childRecipeTag } from "../shared/week.ts";
 import { currentSession, type Session } from "./access.ts";
 import type { AppDependencies } from "./app.ts";
 import type { Database } from "./db.ts";
@@ -16,7 +15,7 @@ import { photoStore, sharePhotoFile, smallWidth, type StoredPhoto } from "./phot
 import { groceryOf, guessShopSection } from "../shared/groceries.ts";
 import { packsVersion } from "../shared/grocery-packs.ts";
 import { nameForms, sameIngredient } from "../shared/ingredient-names.ts";
-import { cooks, ingredients, kitchenMembers, kitchens, photos, recipeLines, recipes, recipeTags, recipeTypes, steps, users } from "./schema.ts";
+import { cooks, hiddenCategories, ingredients, kitchenMembers, kitchens, photos, recipeLines, recipes, recipeTags, recipeTypes, steps, users } from "./schema.ts";
 
 /** `checkedAt` is when the session was checked, so requireRecentAuth needs no clock of its own. */
 type Member = { userId: string; kitchenId: string; kids: boolean; language: Language; session: Session; checkedAt: Date };
@@ -98,7 +97,21 @@ export function createRecipeRoutes({ database, now, photosDir, publicUrl, webDir
       .from(recipeTypes)
       .innerJoin(recipes, eq(recipes.id, recipeTypes.recipeId))
       .where(eq(recipes.kitchenId, c.get("member").kitchenId));
-    return c.json(sortCategories([...mainTypes, ...rows.map((row) => row.type)]));
+    const hidden = new Set(await hiddenCategoryList(database, c.get("member").kitchenId));
+    return c.json(sortCategories([...mainTypes, ...rows.map((row) => row.type)]).filter((type) => !hidden.has(type)));
+  });
+
+  routes.get("/api/categories/hidden", member, async (c) => c.json(await hiddenCategoryList(database, c.get("member").kitchenId)));
+
+  routes.put("/api/categories/hidden", member, async (c) => {
+    const body = ((await c.req.json().catch(() => undefined)) ?? {}) as Record<string, unknown>;
+    const category = text(body.category);
+    if (!category || category.length > 40) return c.json({ error: "Pick a category." }, 400);
+    if (typeof body.hidden !== "boolean") return c.json({ error: "Say if it is hidden." }, 400);
+    const { kitchenId } = c.get("member");
+    if (body.hidden) await db.insert(hiddenCategories).values({ kitchenId, category }).onConflictDoNothing();
+    else await db.delete(hiddenCategories).where(and(eq(hiddenCategories.kitchenId, kitchenId), eq(hiddenCategories.category, category)));
+    return c.json(await hiddenCategoryList(database, kitchenId));
   });
 
   routes.get("/api/recipes/:id", member, async (c) => {
@@ -303,9 +316,11 @@ export function createRecipeRoutes({ database, now, photosDir, publicUrl, webDir
       description: recipe.description,
       feeds: recipe.feeds,
       minutes: recipe.minutes,
+      meals: recipe.meals,
+      sourceUrl: recipe.sourceUrl,
       types: recipe.types,
-      // "for Runi" names the sender's child, so it never travels; other kid tags only go to kitchens with kids.
-      tags: recipe.tags.filter((tag) => tag !== childRecipeTag && (kids || !kidTags.includes(tag))),
+      // Kid tags only go to kitchens with kids.
+      tags: recipe.tags.filter((tag) => kids || !kidTags.includes(tag)),
       ageFromMonths: kids ? recipe.ageFromMonths : null,
       ageToMonths: kids ? recipe.ageToMonths : null,
       lines: recipe.lines.map((line) => ({ amount: line.amount, unit: line.unit, ingredient: line.ingredient.name, note: line.note })),
@@ -417,13 +432,14 @@ export function createRecipeRoutes({ database, now, photosDir, publicUrl, webDir
         feeds: recipes.feeds,
         ageFromMonths: recipes.ageFromMonths,
         ageToMonths: recipes.ageToMonths,
+        sourceUrl: recipes.sourceUrl,
         createdBy: sql<string>`coalesce(${users.username}, '')`,
         shareToken: recipes.shareToken,
       })
       .from(recipes)
       .leftJoin(users, eq(users.id, recipes.createdBy))
       .where(eq(recipes.id, id));
-    const { createdBy, description, ageFromMonths, ageToMonths, shareToken, ...summaryRow } = row!;
+    const { createdBy, description, ageFromMonths, ageToMonths, sourceUrl, shareToken, ...summaryRow } = row!;
     const [[summary], lines, stepRows, photoRows, cookRows] = await Promise.all([
       summaries([summaryRow]),
       db
@@ -456,6 +472,7 @@ export function createRecipeRoutes({ database, now, photosDir, publicUrl, webDir
       description,
       ageFromMonths,
       ageToMonths,
+      sourceUrl,
       createdBy,
       shareUrl: shareLink(shareToken).url,
       lines: lines.map((line) => ({
@@ -526,11 +543,17 @@ export async function reguessOtherShopSections({ db }: Database) {
   return moved;
 }
 
+/** The categories a kitchen has hidden, built-in order first. */
+export async function hiddenCategoryList({ db }: Database, kitchenId: string) {
+  const rows = await db.select({ category: hiddenCategories.category }).from(hiddenCategories).where(eq(hiddenCategories.kitchenId, kitchenId));
+  return sortCategories(rows.map((row) => row.category));
+}
+
 export async function recipeSummaries({ db }: Database, rows: { id: string; title: string; feeds: number }[]): Promise<RecipeSummary[]> {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id);
   const [details, types, tags, mains, lastCooks] = await Promise.all([
-    db.select({ id: recipes.id, minutes: recipes.minutes, ageFromMonths: recipes.ageFromMonths, ageToMonths: recipes.ageToMonths }).from(recipes).where(inArray(recipes.id, ids)),
+    db.select({ id: recipes.id, minutes: recipes.minutes, ageFromMonths: recipes.ageFromMonths, ageToMonths: recipes.ageToMonths, meals: recipes.meals }).from(recipes).where(inArray(recipes.id, ids)),
     db.select().from(recipeTypes).where(inArray(recipeTypes.recipeId, ids)),
     db.select().from(recipeTags).where(inArray(recipeTags.recipeId, ids)).orderBy(asc(recipeTags.tag)),
     db
@@ -550,6 +573,7 @@ export async function recipeSummaries({ db }: Database, rows: { id: string; titl
       minutes: detail?.minutes ?? null,
       ageFromMonths: detail?.ageFromMonths ?? null,
       ageToMonths: detail?.ageToMonths ?? null,
+      meals: (detail?.meals ?? ["dinner"]).filter(isMeal),
       types: sortCategories(types.filter((type) => type.recipeId === row.id).map((type) => type.type)),
       tags: tags.filter((tag) => tag.recipeId === row.id).map((tag) => tag.tag),
       mainPhoto: (() => {
@@ -613,7 +637,16 @@ export async function insertRecipe(tx: Tx, kitchenId: string, userId: string | n
 }
 
 function recipeColumns(input: RecipeInput) {
-  return { title: input.title, description: input.description ?? "", feeds: input.feeds, minutes: input.minutes ?? null, ageFromMonths: input.ageFromMonths, ageToMonths: input.ageToMonths };
+  return {
+    title: input.title,
+    description: input.description ?? "",
+    feeds: input.feeds,
+    minutes: input.minutes ?? null,
+    meals: input.meals,
+    sourceUrl: input.sourceUrl ?? null,
+    ageFromMonths: input.ageFromMonths,
+    ageToMonths: input.ageToMonths,
+  };
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -639,6 +672,13 @@ export function parseInput(body: unknown): RecipeInput | { error: string } {
   if (!Number.isInteger(feeds) || (feeds as number) < 1 || (feeds as number) > 100) return { error: "Feeds must be a whole number from 1 to 100." };
   const minutes = raw.minutes === null || raw.minutes === undefined || raw.minutes === "" ? null : raw.minutes;
   if (minutes !== null && !(Number.isInteger(minutes) && (minutes as number) >= 1 && (minutes as number) <= maxMinutes)) return { error: "Time must be a whole number of minutes." };
+  // Old clients don't send meals; their recipes are dinners.
+  const askedMeals = raw.meals === undefined ? ["dinner"] : list(raw.meals);
+  if (!askedMeals.every(isMeal)) return { error: "Pick breakfast, lunch or dinner." };
+  const meals = mealOrder.filter((meal) => askedMeals.includes(meal));
+  if (!meals.length) return { error: "Pick at least one meal." };
+  const sourceUrl = text(raw.sourceUrl) || null;
+  if (sourceUrl && (sourceUrl.length > 2000 || !/^https?:\/\//.test(sourceUrl))) return { error: "The source link must start with https://" };
   const types = sortCategories(list(raw.types).map(text).filter(Boolean));
   if (!types.length) return { error: "Pick at least one category." };
   if (types.some((type) => type.length > 40)) return { error: "Keep each category short." };
@@ -662,7 +702,7 @@ export function parseInput(body: unknown): RecipeInput | { error: string } {
     lines.push({ amount, unit, ingredient, note: text(line.note).slice(0, 200) });
   }
   const stepTexts = list(raw.steps).map(text).filter(Boolean);
-  return { title, description, feeds: feeds as number, minutes: minutes as number | null, types, tags, ageFromMonths, ageToMonths, lines, steps: stepTexts };
+  return { title, description, feeds: feeds as number, minutes: minutes as number | null, meals, ...(sourceUrl ? { sourceUrl } : {}), types, tags, ageFromMonths, ageToMonths, lines, steps: stepTexts };
 }
 
 

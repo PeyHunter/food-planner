@@ -4,7 +4,7 @@ import type { Language } from "./profile.ts";
 import { isBabyOnly } from "./rule-swaps.ts";
 import { checkRules, matches, mealOf, type Dish, type PlanDay, type Rule, type RuleStatus } from "./rules.ts";
 import { buildShoppingList, type ShoppingDay, type ShoppingRecipe } from "./shopping.ts";
-import { addDays, childRecipeTag } from "./week.ts";
+import { addDays, isChildRecipe } from "./week.ts";
 
 export type PlannerRecipe = Dish &
   ShoppingRecipe & {
@@ -31,12 +31,12 @@ export type CreateWeekResult = { fills: Fill[]; rules: RuleStatus[]; note: strin
 
 export const recentDays = 14;
 
-export const forChildren = (recipe: PlannerRecipe) => recipe.ageFromMonths !== null || recipe.ageToMonths !== null || recipe.tags.includes(childRecipeTag);
+export const forChildren = (recipe: PlannerRecipe) => isChildRecipe(recipe);
 
-/** A recipe with an age range fits a child of known age inside it; one tagged "for Runi" without a range fits any child. */
+/** A recipe with an age range fits a child inside it; without a birthday any child recipe fits. */
 function fitsChild(recipe: PlannerRecipe, child: PlannerChild) {
-  if (recipe.ageFromMonths === null && recipe.ageToMonths === null) return recipe.tags.includes(childRecipeTag);
-  return child.ageMonths !== null && fitsAge(recipe, child.ageMonths);
+  if (!isChildRecipe(recipe)) return false;
+  return child.ageMonths === null || fitsAge(recipe, child.ageMonths);
 }
 
 /**

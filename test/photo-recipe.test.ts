@@ -53,6 +53,7 @@ test("photos go to the API shrunk, as base64 JPEG, with the typed tool; the tool
       description: "Sunday meatballs from Granny's book.",
       feeds: 6,
       minutes: 50,
+      meals: ["dinner"],
       types: ["Meat"],
       tags: ["freezable"],
       ageFromMonths: null,
@@ -164,9 +165,9 @@ test("only tags the kitchen already uses, or the built-in ones, are kept; made-u
   expect(saved.status).toBe(201);
 
   const draft = (await (await send(await photo())).json()) as PhotoRecipeDraft;
-  expect(draft.recipe.tags).toEqual(["kid-friendly", "Quick", "for Runi"]);
+  expect(draft.recipe.tags).toEqual(["kid-friendly", "Quick"]);
   const content = calls[0]!.messages[0]!.content as Anthropic.Beta.Messages.BetaContentBlockParam[];
-  expect(content.at(-1)).toEqual({ type: "text", text: "Tags you may use: freezable, kid-friendly, for Runi, Quick." });
+  expect(content.at(-1)).toEqual({ type: "text", text: "Tags you may use: freezable, kid-friendly, Quick." });
 });
 
 test("an answer with no recipe in it, or no tool call at all, says the photo couldn't be read", async () => {

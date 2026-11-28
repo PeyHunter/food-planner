@@ -11,6 +11,7 @@ const wednesday = "2026-03-04";
 const recipe = (title: string, types: RecipeInput["types"], extra: Partial<RecipeInput> = {}): RecipeInput => ({
   title,
   feeds: 4,
+  meals: ["dinner"],
   types,
   tags: [],
   ageFromMonths: null,
@@ -90,7 +91,7 @@ test("bad day changes are refused", async () => {
 test("Runi Lee's same as dinner counts the dinner for her and adds half a portion", async () => {
   const { call, create, week } = await loggedIn();
   const salmon = await create(recipe("Salmon", ["Fish"]));
-  const mash = await create(recipe("Cod mash", ["Fish"], { tags: ["for Runi"] }));
+  const mash = await create(recipe("Cod mash", ["Fish"], { ageFromMonths: 6, ageToMonths: 36 }));
   const runi = (await week()).children[0]!.id;
 
   await call(`/api/plan/days/${monday}`, "PUT", { dinnerRecipeId: salmon });
@@ -132,17 +133,17 @@ test("Create week fills only the empty days, and undo takes back just those", as
   const pie = await create(recipe("Planned pie", ["Meat"]));
   const salmon = await create(recipe("Salmon", ["Fish"], { tags: ["freezable"] }));
   await create(recipe("Dal", ["Vegetarian"]));
-  await create(recipe("Cod mash", ["Fish", "Vegetables"], { tags: ["for Runi"] }));
+  await create(recipe("Cod mash", ["Fish", "Vegetables"], { ageFromMonths: 6, ageToMonths: 36 }));
   await create(recipe("Pea mash", ["Fish", "Vegetables"], { ageFromMonths: 6, ageToMonths: null }));
   await call(`/api/plan/days/${wednesday}`, "PUT", { dinnerRecipeId: pie, people: 4 });
 
   const response = await call(`/api/plan/weeks/${monday}/create`, "POST", {});
   expect(response.status).toBe(200);
   const created = (await response.json()) as CreatedWeek;
-  // Runi Lee has no birthday yet, so only the "for Runi" recipe fits her.
+  // Runi Lee has no birthday yet, so both mashes (they have age ranges) fit her.
   // Monday's salmon also goes to Runi Lee mashed, since she needs fish.
   expect(created.note).toBe(
-    "Filled 2 dinners and 2 meals for Runi Lee. 5 days still empty: add more recipes to fill them. Fish 1/1 ✓ · Freezable 1/1 ✓ · Fish 2/2 for Runi Lee ✓ · Vegetables 1/5 for Runi Lee not met yet",
+    "Filled 2 dinners and 3 meals for Runi Lee. 4 days still empty: add more recipes to fill them. Fish 1/1 ✓ · Freezable 1/1 ✓ · Fish 3/2 for Runi Lee ✓ · Vegetables 2/5 for Runi Lee not met yet",
   );
   expect(created.fills[0]).toEqual({ date: monday, childId: null, recipeId: salmon });
 
@@ -184,7 +185,7 @@ test("rules can be added, changed and removed", async () => {
 test("the week answers fast", async () => {
   const { call, create, week } = await loggedIn();
   const ids: string[] = [];
-  for (let index = 0; index < 30; index++) ids.push(await create(recipe(`Dish ${index}`, index % 2 ? ["Fish"] : ["Meat"], { tags: index % 3 ? [] : ["for Runi"] })));
+  for (let index = 0; index < 30; index++) ids.push(await create(recipe(`Dish ${index}`, index % 2 ? ["Fish"] : ["Meat"], { tags: [], ...(index % 3 ? {} : { ageFromMonths: 6, ageToMonths: 36 }) })));
   const runi = (await week()).children[0]!.id;
   for (let day = 0; day < 7; day++) {
     const date = `2026-03-0${day + 2}`;
@@ -325,7 +326,7 @@ test("side dishes go with their dinner: none without one, and a deleted dinner's
 test("Create week gives a child who eats the dinner by default the new dinners, not child recipes", async () => {
   const { call, create, week } = await loggedIn();
   for (let n = 1; n <= 7; n++) await create(recipe(`Dinner ${n}`, n <= 2 ? ["Fish"] : ["Vegetables"], { tags: n === 1 ? ["freezable"] : [] }));
-  for (let n = 1; n <= 3; n++) await create(recipe(`Mash ${n}`, ["Vegetables"], { tags: ["for Runi"] }));
+  for (let n = 1; n <= 3; n++) await create(recipe(`Mash ${n}`, ["Vegetables"], { ageFromMonths: 6, ageToMonths: 36 }));
   const runi = (await week()).children[0]!;
   await call(`/api/children/${runi.id}`, "PUT", { name: runi.name, birthday: null, sameAsDinnerByDefault: true });
 

@@ -274,6 +274,7 @@ export function starterRecipeInputs(language: Language, kids: boolean): RecipeIn
     description: recipe.description[language],
     feeds: recipe.feeds,
     minutes: recipe.minutes,
+    meals: ["dinner"],
     types: recipe.types,
     tags: kids ? recipe.tags : recipe.tags.filter((tag) => tag !== "kid-friendly"),
     ageFromMonths: null,

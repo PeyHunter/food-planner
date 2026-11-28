@@ -12,7 +12,8 @@ async function openSuggestions(page: Page) {
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
 
-const recipe = (title: string, types: string[], tags: string[]) => ({ title, feeds: 4, types, tags, ageFromMonths: null, ageToMonths: null, lines: [], steps: [] });
+// baby: 6 to 36 months, which makes it Runi's food.
+const recipe = (title: string, types: string[], tags: string[], baby = false) => ({ title, feeds: 4, types, tags, ageFromMonths: baby ? 6 : null, ageToMonths: baby ? 36 : null, lines: [], steps: [] });
 
 test("plan a fish dinner, set Wednesday to 5, mash it for Runi and take a swap", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "Playwright's Linux WebKit stops drawing after selectOption in the rules sheet; Chromium covers it");
@@ -32,7 +33,7 @@ test("plan a fish dinner, set Wednesday to 5, mash it for Runi and take a swap",
   const { id } = (await made.json()) as { id: string };
   const jpeg = await sharp({ create: { width: 600, height: 600, channels: 3, background: "#f08a5d" } }).jpeg().toBuffer();
   await page.request.post(`/api/recipes/${id}/photos`, { multipart: { role: "main", photo: { name: "salmon.jpg", mimeType: "image/jpeg", buffer: jpeg } } });
-  await page.request.post("/api/recipes", { data: recipe(mash, ["Fish"], ["for Runi"]) });
+  await page.request.post("/api/recipes", { data: recipe(mash, ["Fish"], [], true) });
 
   // This week has a "next up" day; plan next week so no day is in the past.
   await expect(page.getByText("Next up")).toBeVisible();
@@ -187,8 +188,8 @@ test("Create week fills only the empty days, ticks the rules, and undo puts them
   const pie = await post(recipe(`Fish pie ${stamp}`, ["Fish"], ["freezable"]));
   const curry = await post(recipe(`Pea curry ${stamp}`, ["Vegetarian"], []));
   for (const name of ["Tacos", "Dal", "Soup", "Risotto", "Stew"]) await post(recipe(`${name} ${stamp}`, ["Vegetarian"], []));
-  for (const name of ["Cod", "Salmon"]) await post(recipe(`${name} and pea mash ${stamp}`, ["Fish", "Vegetables"], ["for Runi"]));
-  for (const name of ["Carrot", "Squash", "Broccoli", "Parsnip", "Pumpkin"]) await post(recipe(`${name} mash ${stamp}`, ["Vegetables"], ["for Runi"]));
+  for (const name of ["Cod", "Salmon"]) await post(recipe(`${name} and pea mash ${stamp}`, ["Fish", "Vegetables"], [], true));
+  for (const name of ["Carrot", "Squash", "Broccoli", "Parsnip", "Pumpkin"]) await post(recipe(`${name} mash ${stamp}`, ["Vegetables"], [], true));
   await page.request.put(`/api/plan/days/${monday}`, { data: { dinnerRecipeId: pie } });
   await page.request.put(`/api/plan/days/${addDays(monday, 2)}`, { data: { dinnerRecipeId: curry } });
 

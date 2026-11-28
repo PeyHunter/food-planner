@@ -15,6 +15,7 @@ const monday = "2026-03-02";
 const recipe = (title: string, extra: Partial<RecipeInput> = {}): RecipeInput => ({
   title,
   feeds: 4,
+  meals: ["dinner"],
   types: ["Fish"],
   tags: ["freezable"],
   ageFromMonths: null,
@@ -85,7 +86,7 @@ test("a child freezer only takes this kitchen's child and recipes", async () => 
 
 test("a child's recipe in the kitchen freezer shows in her freezer, not the kitchen's, and comes first in her picks", async () => {
   const { app, call, create, weekView, childFreezer } = await loggedIn();
-  const forRuni = await create(recipe("Leverpostej", { tags: ["freezable", "for Runi"] }));
+  const forRuni = await create(recipe("Leverpostej", { tags: ["freezable"], ageFromMonths: 6, ageToMonths: 36 }));
   const runi = (await weekView()).children[0]!.id;
   await app.query("insert into freezer_portions (kitchen_id, recipe_id, count) select kitchen_id, id, 4 from recipes where id = $1", [forRuni]);
   // Her own freezer takes it the way the recipe page now puts it.

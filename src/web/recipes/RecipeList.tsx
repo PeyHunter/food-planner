@@ -3,14 +3,14 @@ import { t } from "../i18n.ts";
 import { kidsTabLabel } from "../kids/labels.ts";
 import { useKidNames } from "../kitchen.ts";
 import { formatMinutes, type RecipeSummary } from "../../shared/recipes.ts";
-import { childRecipeTag } from "../../shared/week.ts";
-import { listRecipes } from "./api.ts";
+import { isChildRecipe } from "../../shared/week.ts";
+import { listHiddenCategories, listRecipes } from "./api.ts";
 import { chipsFor, filterBook, sameChip, type Chip } from "./book.ts";
 import { Plate } from "./BrowseScreen.tsx";
 import { typeColour } from "./RecipePage.tsx";
 import { StarterRecipesButton } from "./StarterRecipesButton.tsx";
 
-const isAdult = (recipe: RecipeSummary) => !recipe.tags.includes(childRecipeTag) && recipe.ageFromMonths === null && recipe.ageToMonths === null;
+const isAdult = (recipe: RecipeSummary) => !isChildRecipe(recipe);
 
 /** Never made comes first, then the oldest cook, then the title. */
 const byLeastRecent = (a: RecipeSummary, b: RecipeSummary) => (a.lastMadeOn ?? "").localeCompare(b.lastMadeOn ?? "") || a.title.localeCompare(b.title);
@@ -19,6 +19,7 @@ const byLeastRecent = (a: RecipeSummary, b: RecipeSummary) => (a.lastMadeOn ?? "
 export function RecipeList() {
   const [q, setQ] = useState("");
   const [recipes, setRecipes] = useState<RecipeSummary[]>();
+  const [hiddenTypes, setHiddenTypes] = useState<string[]>([]);
   const [chosen, setChosen] = useState<Chip[]>([]);
   const [problem, setProblem] = useState<string>();
   // The kids' own recipes live on the kids tab; the list only says how many it leaves out.
@@ -46,7 +47,11 @@ export function RecipeList() {
     };
   }, [q, loads]);
 
-  const chips = useMemo(() => chipsFor(recipes ?? []), [recipes]);
+  useEffect(() => {
+    listHiddenCategories().then(setHiddenTypes, () => {});
+  }, []);
+
+  const chips = useMemo(() => chipsFor(recipes ?? []).filter((chip) => !hiddenTypes.includes(chip.value)), [recipes, hiddenTypes]);
   const shown = useMemo(() => filterBook(recipes ?? [], chosen), [recipes, chosen]);
   const ideas = useMemo(
     () =>
@@ -133,3 +138,4 @@ export function RecipeList() {
     </section>
   );
 }
+

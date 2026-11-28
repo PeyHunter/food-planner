@@ -4,9 +4,9 @@ import { useSheet } from "../sheet.ts";
 import { kidTags, mainTypes, type MainType, type RecipeSummary } from "../../shared/recipes.ts";
 import type { ReduceWaste as WasteIdea } from "../../shared/reduce-waste.ts";
 import type { RuleOp } from "../../shared/rules.ts";
-import { addDays, awayKinds, childRecipeTag, maxAwayNote, maxPeople, maxSides, mondayOf, weekdayName, type AwayKind, type Child, type CreatedWeek, type WeekDay, type WeekRule, type WeekView } from "../../shared/week.ts";
-import { tagLabel } from "../kids/labels.ts";
+import { addDays, awayKinds, maxAwayNote, maxPeople, maxSides, mondayOf, weekdayName, type AwayKind, type Child, type CreatedWeek, type WeekDay, type WeekRule, type WeekView } from "../../shared/week.ts";
 import { useKids } from "../kitchen.ts";
+import { HiddenRuleNote } from "./HiddenRuleNote.tsx";
 import { listBookRecipes, today } from "../recipes/api.ts";
 import { acceptSuggestion, addRule, addSide, createWeek, deleteRule, getWeek, reduceWaste, removeSide, setAway, setChildDay, setDinner, setPeople, undoCreateWeek, updateRule, type RuleInput } from "./api.ts";
 import "./week.css";
@@ -362,6 +362,7 @@ function RulesCard({ view, onEdit }: { view: WeekView; onEdit: () => void }) {
           </div>
         ))}
       </div>
+      <HiddenRuleNote rules={view.rules} hidden={view.hiddenCategories} />
     </section>
   );
 }
@@ -391,7 +392,7 @@ function Stickers({ recipe, kids }: { recipe: Pick<RecipeSummary, "types" | "tag
       ))}
       {recipe.tags.map((tag) => (
         <span key={tag} className="sticker white">
-          {tagLabel(tag, kids)}
+          {t(tag)}
         </span>
       ))}
     </span>
@@ -682,7 +683,7 @@ function Picker({ picking, view, who, onClose, onChoose }: PickerProps) {
         </section>
       )}
       {recipes && recipes.length === 0 && (
-        <p className="hint">{childId === null || type ? t("No recipe matches.") : t('No recipes for {who} yet. Tag a recipe "{tag}" or give it an age range.', { who, tag: tagLabel(childRecipeTag, view.children.map((kid) => kid.name)) })}</p>
+        <p className="hint">{childId === null || type ? t("No recipe matches.") : t("No recipes for {who} yet. Give a recipe an age range.", { who })}</p>
       )}
       <ul className="pick-list">
         {recipes?.map((recipe) => (
@@ -722,6 +723,7 @@ function RulesEditor({ view, onChange, onClose }: { view: WeekView; onChange: (c
           <RuleRow key={rule.id} rule={rule} n={index + 1} kids={view.children} options={ruleWhats} onChange={onChange} />
         ))}
       </ul>
+      <HiddenRuleNote rules={view.rules} hidden={view.hiddenCategories} />
       <button type="button" className="btn small sun" onClick={() => onChange(() => addRule({ childId: null, op: "at-least", n: 1, what: "Fish" }))}>
         {t("+ Add a rule")}
       </button>

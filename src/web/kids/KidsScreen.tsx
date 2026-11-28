@@ -3,11 +3,12 @@ import { currentLanguage, locale, t } from "../i18n.ts";
 import { ageInWords, ageRangeLabel } from "../../shared/child-age.ts";
 import type { ChildRecipe, ChildRecipes, ChildView } from "../../shared/children.ts";
 import type { RuleOp } from "../../shared/rules.ts";
-import { childRecipeTag, mondayOf, type FreezerItem, type WeekRule } from "../../shared/week.ts";
+import { mondayOf, type FreezerItem, type WeekRule } from "../../shared/week.ts";
 import { today } from "../recipes/api.ts";
 import { addRule, deleteRule, getWeek, updateRule, type RuleInput } from "../week/api.ts";
 import { addChild, addChildFreezerPortion, getChildFreezer, getChildRecipes, getChildren, updateChild } from "./api.ts";
-import { kidsTabLabel, tagLabel } from "./labels.ts";
+import { HiddenRuleNote } from "../week/HiddenRuleNote.tsx";
+import { kidsTabLabel } from "./labels.ts";
 import "./kids.css";
 
 const longDate = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
@@ -60,7 +61,7 @@ export function KidsScreen() {
           onCancel={() => setAdding(false)}
         />
       ) : (
-        kid && <ChildPage key={kid.id} kid={kid} kidNames={kids?.map((entry) => entry.name) ?? []} onChanged={load} />
+        kid && <ChildPage key={kid.id} kid={kid} onChanged={load} />
       )}
     </section>
   );
@@ -102,7 +103,7 @@ function AddChild({ onAdded, onCancel }: { onAdded: (id: string) => Promise<void
   );
 }
 
-function ChildPage({ kid, kidNames, onChanged }: { kid: ChildView; kidNames: string[]; onChanged: () => Promise<void> }) {
+function ChildPage({ kid, onChanged }: { kid: ChildView; onChanged: () => Promise<void> }) {
   const [recipes, setRecipes] = useState<ChildRecipes>();
   const [problem, setProblem] = useState<string>();
 
@@ -110,7 +111,8 @@ function ChildPage({ kid, kidNames, onChanged }: { kid: ChildView; kidNames: str
     getChildRecipes(kid.id).then(setRecipes, (error: Error) => setProblem(error.message));
   }, [kid.id, kid.ageMonths]);
 
-  const newRecipe = `#/recipes/new?tag=${encodeURIComponent(childRecipeTag)}${kid.ageMonths === null ? "" : `&from=${kid.ageMonths}`}`;
+  // An age range is what makes it hers; without a birthday it starts at 6 months.
+  const newRecipe = `#/recipes/new?from=${kid.ageMonths ?? 6}`;
 
   return (
     <>
@@ -125,17 +127,7 @@ function ChildPage({ kid, kidNames, onChanged }: { kid: ChildView; kidNames: str
             {recipes.hers.length ? (
               <RecipeCards recipes={recipes.hers} label={`${kid.name}'s recipes`} />
             ) : (
-              <p className="hint">{t('None for {name}\'s age yet. Tag a recipe "{tag}" and it shows here.', { name: kid.name, tag: tagLabel(childRecipeTag, kidNames) })}</p>
-            )}
-          </section>
-          <section className="kid-recipes" aria-labelledby="fits-title">
-            <h2 id="fits-title">{t("Also fits {name}'s age", { name: kid.name })}</h2>
-            {kid.ageMonths === null ? (
-              <p className="hint">{t("Set the birthday above to see which recipes fit.")}</p>
-            ) : recipes.fitsAge.length ? (
-              <RecipeCards recipes={recipes.fitsAge} label={`Also fits ${kid.name}'s age`} />
-            ) : (
-              <p className="hint">{t("No other recipe for {age} yet. Give a recipe an age range and it shows here.", { age: ageInWords(kid.ageMonths, currentLanguage()) })}</p>
+              <p className="hint">{t("None for {name}'s age yet. Give a recipe an age range and it shows here.", { name: kid.name })}</p>
             )}
           </section>
         </>
@@ -176,7 +168,7 @@ function FreezerCard({ kid, recipes }: { kid: ChildView; recipes?: ChildRecipes 
   };
 
   const inFreezer = new Set(items?.map((item) => item.recipe.id));
-  const freezable = recipes ? [...recipes.hers, ...recipes.fitsAge].filter((recipe) => recipe.tags.includes("freezable")) : undefined;
+  const freezable = recipes ? recipes.hers.filter((recipe) => recipe.tags.includes("freezable")) : undefined;
   const canAdd = freezable?.filter((recipe) => !inFreezer.has(recipe.id)) ?? [];
 
   return (
@@ -313,6 +305,7 @@ function AboutCard({ kid, onChanged }: { kid: ChildView; onChanged: () => Promis
 function RulesCard({ kid }: { kid: ChildView }) {
   const [rules, setRules] = useState<WeekRule[]>();
   const [categories, setCategories] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string>();
 
@@ -321,6 +314,7 @@ function RulesCard({ kid }: { kid: ChildView }) {
       const week = await getWeek(mondayOf(today()));
       setRules(week.rules.filter((rule) => rule.childId === kid.id));
       setCategories(week.categories);
+      setHidden(week.hiddenCategories);
       setProblem(undefined);
     } catch (error) {
       setProblem((error as Error).message);
@@ -354,6 +348,7 @@ function RulesCard({ kid }: { kid: ChildView }) {
       <ul className="big-rules">
         {rules?.map((rule) => (editing ? <RuleEditor key={rule.id} rule={rule} categories={categories} onChange={act} /> : <BigRule key={rule.id} rule={rule} />))}
       </ul>
+      <HiddenRuleNote rules={rules ?? []} hidden={hidden} />
       {editing && (
         <button type="button" className="btn small lilac" onClick={() => act(() => addRule({ childId: kid.id, op: "at-least", n: 1, what: "Fish" }))}>
           {t("+ Add a rule")}

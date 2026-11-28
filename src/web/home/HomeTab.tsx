@@ -61,6 +61,7 @@ export function HomeTab({ list = false }: { list?: boolean }) {
         {view === "grid" ? <RecipeList /> : <BrowseScreen />}
         <div className="home-links">
           <a href="#/recipes/ingredients">{t("Ingredients")}</a>
+          <a href="#/recipes/categories">{t("Categories")}</a>
           <a href="#/recipes/from-link">{t("From a link")}</a>
           <a href="#/recipes/from-photo">{t("Photo to recipe")}</a>
         </div>

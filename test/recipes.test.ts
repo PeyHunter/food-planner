@@ -5,6 +5,7 @@ import { createTestApp, startingUsers } from "./support/test-app.ts";
 const fishPie: RecipeInput = {
   title: "Fish pie",
   feeds: 4,
+  meals: ["dinner"],
   types: ["Fish"],
   tags: ["freezable", "kid-friendly"],
   ageFromMonths: null,
@@ -72,7 +73,7 @@ test("a new recipe saves with its lines, steps, types and tags", async () => {
 
 test("the child age range is stored and can be changed", async () => {
   const { call, create } = await loggedIn();
-  const id = await create({ ...fishPie, title: "Salmon mash", tags: ["for Runi"], ageFromMonths: 6, ageToMonths: 12 });
+  const id = await create({ ...fishPie, title: "Salmon mash", tags: [], ageFromMonths: 6, ageToMonths: 12 });
   expect(await (await call(`/api/recipes/${id}`)).json()).toMatchObject({ ageFromMonths: 6, ageToMonths: 12 });
 
   await call(`/api/recipes/${id}`, "PUT", { ...fishPie, ageFromMonths: 8, ageToMonths: null });
