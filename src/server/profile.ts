@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { isLanguage, isOrganic, type Profile, type ProfileChange } from "../shared/profile.ts";
+import { isLanguage, isOrganic, type KitchenMeals, type Profile, type ProfileChange } from "../shared/profile.ts";
+import type { Meal } from "../shared/recipes.ts";
 import type { AppDependencies } from "./app.ts";
 import { kitchenMember, type MemberEnv } from "./recipes.ts";
 import { children, kitchens, users } from "./schema.ts";
@@ -63,6 +64,20 @@ export function createProfileRoutes({ database, now }: AppDependencies) {
       }
     });
     return c.json(await load(userId, kitchenId));
+  });
+
+  const mealsOf = (meals: Meal[]): KitchenMeals => ({ lunch: meals.includes("lunch"), breakfast: meals.includes("breakfast") });
+
+  routes.get("/api/kitchen/meals", member, (c) => c.json(mealsOf(c.get("member").meals)));
+
+  routes.put("/api/kitchen/meals", member, async (c) => {
+    const body = await readBody(c.req);
+    if (["lunch", "breakfast"].some((key) => key in body && typeof body[key] !== "boolean")) return c.json({ error: "Say yes or no to lunch and breakfast." }, 400);
+    const now = mealsOf(c.get("member").meals);
+    const next = { lunch: (body.lunch as boolean | undefined) ?? now.lunch, breakfast: (body.breakfast as boolean | undefined) ?? now.breakfast };
+    const meals: Meal[] = [...(next.breakfast ? (["breakfast"] as const) : []), ...(next.lunch ? (["lunch"] as const) : []), "dinner"];
+    await db.update(kitchens).set({ meals }).where(eq(kitchens.id, c.get("member").kitchenId));
+    return c.json(next);
   });
 
   return routes;

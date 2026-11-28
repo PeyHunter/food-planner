@@ -28,7 +28,9 @@ export const kitchens = pgTable("kitchens", {
   nemligOrganic: text("nemlig_organic").notNull().default("none"),
   /** When the starter recipes were put in at creation. Kitchens made before they existed count as done. */
   starterAddedAt: at("starter_added_at"),
-});
+  /** The meals the Week plans. Dinner always; lunch and breakfast are turned on per kitchen. */
+  meals: text("meals").$type<Meal>().array().notNull().default(sql`'{dinner}'::text[]`),
+}, (table) => [check("kitchens_meals", sql`${table.meals} <@ array['breakfast','lunch','dinner']::text[] and 'dinner' = any(${table.meals})`)]);
 
 export const kitchenMembers = pgTable(
   "kitchen_members",
@@ -170,7 +172,7 @@ export const recipes = pgTable(
     ageFromMonths: integer("age_from_months"),
     ageToMonths: integer("age_to_months"),
     /** Which meals it suits: breakfast, lunch and/or dinner. Never empty. */
-    meals: text("meals").array().notNull().default(sql`'{dinner}'::text[]`),
+    meals: text("meals").$type<Meal>().array().notNull().default(sql`'{dinner}'::text[]`),
     /** The web page the recipe came from, if any. */
     sourceUrl: text("source_url"),
     /** Null while the recipe isn't shared. Turning sharing off clears it, so an old link never works again. */
