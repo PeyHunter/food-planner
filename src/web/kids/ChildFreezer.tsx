@@ -106,3 +106,32 @@ export function ChildFreezer({ kid }: { kid: ChildView }) {
     </section>
   );
 }
+
+/** The Kids tab's short version: how many portions, and a link to her part of the Freezer screen. */
+export function ChildFreezerSummary({ kid }: { kid: ChildView }) {
+  const { items, problem } = useChildFreezer(kid.id);
+  const portions = items?.reduce((sum, item) => sum + item.count, 0);
+  return (
+    <section className="card kid-freezer" aria-labelledby="kid-freezer-title">
+      <h2 id="kid-freezer-title">{t("{name}'s freezer", { name: kid.name })}</h2>
+      {problem && <p role="alert">{problem}</p>}
+      {portions !== undefined && (
+        <p className="kid-freezer-count">
+          {portions === 0 ? (
+            t("Nothing in {name}'s freezer yet.", { name: kid.name })
+          ) : (
+            <>
+              <span className="sticker sky tilt-r" aria-hidden="true">
+                ❄
+              </span>{" "}
+              {t(portions === 1 ? "1 portion in {name}'s freezer" : "{n} portions in {name}'s freezer", { n: portions, name: kid.name })}
+            </>
+          )}
+        </p>
+      )}
+      <a className="btn small white" href={`#/recipes/freezer?child=${encodeURIComponent(kid.id)}`}>
+        {t("Open {name}'s freezer", { name: kid.name })}
+      </a>
+    </section>
+  );
+}

@@ -7,7 +7,7 @@ import { mondayOf, type WeekRule } from "../../shared/week.ts";
 import { today } from "../recipes/api.ts";
 import { addRule, deleteRule, getWeek, updateRule, type RuleInput } from "../week/api.ts";
 import { addChild, getChildRecipes, getChildren, updateChild } from "./api.ts";
-import { ChildFreezer } from "./ChildFreezer.tsx";
+import { ChildFreezerSummary } from "./ChildFreezer.tsx";
 import { HiddenRuleNote } from "../week/HiddenRuleNote.tsx";
 import { kidsTabLabel } from "./labels.ts";
 import "./kids.css";
@@ -133,7 +133,7 @@ function ChildPage({ kid, onChanged }: { kid: ChildView; onChanged: () => Promis
           </section>
         </>
       )}
-      <ChildFreezer kid={kid} />
+      <ChildFreezerSummary kid={kid} />
       {/* Her recipes come first; her details and rules sit below them. */}
       <AboutCard kid={kid} onChanged={onChanged} />
       <RulesCard kid={kid} />
