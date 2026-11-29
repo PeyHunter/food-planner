@@ -6,8 +6,20 @@ const home = { PEYTON_PASSWORD: "a", RONJA_PASSWORD: "b" };
 
 test("only the home kitchen is made while no other passwords are set", () => {
   expect(readKitchens(home)).toEqual([
-    { name: "Our kitchen", kids: ["Runi Lee"], language: "en", starter: false, people: [{ username: "peyton", password: "a" }, { username: "ronja", password: "b" }] },
+    { name: "Our kitchen", kids: ["Runi Lee"], language: "en", starter: false,
+      usualBreakfasts: {
+        peyton: [{ ingredient: "Egg", amount: 3, unit: "pcs" }, { ingredient: "Greek yogurt", amount: 150, unit: "g" }],
+        ronja: [{ ingredient: "Egg", amount: 3, unit: "pcs" }, { ingredient: "Vegan yogurt", amount: 150, unit: "g" }],
+      },
+      people: [{ username: "peyton", password: "a" }, { username: "ronja", password: "b" }] },
   ]);
+});
+
+test("only the home kitchen gets usual breakfasts", () => {
+  const all = Object.fromEntries(kitchenConfigs.flatMap((kitchen) => kitchen.logins).map((login) => [`${login.toUpperCase()}_PASSWORD`, "x"]));
+  const ready = readKitchens(all);
+  if ("error" in ready) throw new Error(ready.error);
+  expect(ready.filter((kitchen) => kitchen.usualBreakfasts).map((kitchen) => kitchen.name)).toEqual(["Our kitchen"]);
 });
 
 test("the home kitchen's passwords must be set", () => {

@@ -600,4 +600,27 @@ export const danish: Record<string, string> = {
   "No breakfast recipes yet. Give a recipe the Breakfast meal.": "Ingen morgenmadsopskrifter endnu. Giv en opskrift måltidet Morgenmad.",
   "Other recipe": "Anden opskrift",
   Clear: "Ryd",
+
+  // Usual breakfast
+  "Usual breakfast": "Fast morgenmad",
+  "What each person has every morning. It goes on the shopping list for every day with breakfast. Change or skip a day on the Week.":
+    "Det, hver person spiser hver morgen. Det kommer på indkøbslisten for hver dag med morgenmad. Skift eller spring en dag over på Ugen.",
+  "{name}'s usual breakfast": "{name}s faste morgenmad",
+  "Nothing yet.": "Intet endnu.",
+  ingredient: "ingrediens",
+  amount: "mængde",
+  unit: "enhed",
+  "Save {name}'s breakfast": "Gem {name}s morgenmad",
+  Skipped: "Sprunget over",
+  "Usual ({n})": "Fast ({n})",
+  Usual: "Fast",
+  "Skip this day": "Spring dagen over",
+  "Usual: everyone has their usual breakfast, set on your profile. A dish below replaces it for this day.":
+    "Fast: alle får deres faste morgenmad, som I sætter på jeres profil. En ret herunder erstatter den denne dag.",
+  "No one has a usual breakfast yet. Set one on your profile.": "Ingen har en fast morgenmad endnu. Sæt en på din profil.",
+  "Pick a person or a child.": "Vælg en person eller et barn.",
+  "No such person in your kitchen.": "Den person er ikke i dit køkken.",
+  "Send the breakfast as a list of items.": "Send morgenmaden som en liste.",
+  "Every item needs an ingredient.": "Hver linje skal have en ingrediens.",
+  "Pick out, takeout, something else or skip.": "Vælg ude, takeaway, noget andet eller spring over.",
 };

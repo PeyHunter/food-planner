@@ -15,7 +15,7 @@ import { photoStore, sharePhotoFile, smallWidth, type StoredPhoto } from "./phot
 import { groceryOf, guessShopSection } from "../shared/groceries.ts";
 import { packsVersion } from "../shared/grocery-packs.ts";
 import { nameForms, sameIngredient } from "../shared/ingredient-names.ts";
-import { cooks, hiddenCategories, ingredients, kitchenMembers, kitchens, photos, recipeLines, recipes, recipeTags, recipeTypes, steps, users } from "./schema.ts";
+import { cooks, hiddenCategories, ingredients, kitchenMembers, kitchens, photos, recipeLines, recipes, recipeTags, recipeTypes, steps, users, usualBreakfasts } from "./schema.ts";
 
 /** `checkedAt` is when the session was checked, so requireRecentAuth needs no clock of its own. */
 /** meals: what the Week plans, always with dinner. */
@@ -185,6 +185,8 @@ export function createRecipeRoutes({ database, now, photosDir, publicUrl, webDir
     const [row] = await db.select({ name: ingredients.name, recipes: recipeCount }).from(ingredients).where(mine);
     if (!row) return c.json({ error: "No such ingredient." }, 404);
     if (row.recipes > 0) return c.json({ error: `${row.name} is in a recipe, so it can't be deleted. Take it out of the recipe first.` }, 409);
+    const [usual] = await db.select({ id: usualBreakfasts.id }).from(usualBreakfasts).where(eq(usualBreakfasts.ingredientId, id)).limit(1);
+    if (usual) return c.json({ error: `${row.name} is in a usual breakfast, so it can't be deleted. Take it out on your profile first.` }, 409);
     await db.delete(ingredients).where(mine);
     return c.body(null, 204);
   });
@@ -591,13 +593,12 @@ export async function recipeSummaries({ db }: Database, rows: { id: string; titl
 
 export type Tx = Parameters<Parameters<Database["db"]["transaction"]>[0]>[0];
 
-async function writeParts(tx: Tx, recipeId: string, kitchenId: string, userId: string | null, input: RecipeInput) {
-  if (input.types.length) await tx.insert(recipeTypes).values(input.types.map((type) => ({ recipeId, type })));
-  if (input.tags.length) await tx.insert(recipeTags).values(input.tags.map((tag) => ({ recipeId, tag })));
-  if (input.steps.length) await tx.insert(steps).values(input.steps.map((text, position) => ({ recipeId, position, text })));
-  if (!input.lines.length) return;
-  const names = [...new Map(input.lines.map((line) => [line.ingredient.toLowerCase(), line.ingredient])).values()];
-  // Existing ones are reused across capitals and singular/plural ("potatoes" uses "potato").
+/**
+ * The kitchen's ingredient id for each name (keyed lower case), making the missing ones with a guessed shop section.
+ * Existing ones are reused across capitals and singular/plural ("potatoes" uses "potato").
+ */
+export async function ingredientIds(tx: Tx, kitchenId: string, userId: string | null, wanted: string[]) {
+  const names = [...new Map(wanted.map((name) => [name.toLowerCase(), name])).values()];
   const known = () =>
     tx
       .select({ id: ingredients.id, name: ingredients.name })
@@ -614,7 +615,15 @@ async function writeParts(tx: Tx, recipeId: string, kitchenId: string, userId: s
       .values(fresh.map((name) => ({ kitchenId, name, shopSection: guessShopSection(name), ...catalogPack(name), createdBy: userId })))
       .onConflictDoNothing();
   const after = fresh.length ? await known() : before;
-  const idOf = new Map(names.map((name) => [name.toLowerCase(), matchIn(after, name)!.id]));
+  return new Map(names.map((name) => [name.toLowerCase(), matchIn(after, name)!.id]));
+}
+
+async function writeParts(tx: Tx, recipeId: string, kitchenId: string, userId: string | null, input: RecipeInput) {
+  if (input.types.length) await tx.insert(recipeTypes).values(input.types.map((type) => ({ recipeId, type })));
+  if (input.tags.length) await tx.insert(recipeTags).values(input.tags.map((tag) => ({ recipeId, tag })));
+  if (input.steps.length) await tx.insert(steps).values(input.steps.map((text, position) => ({ recipeId, position, text })));
+  if (!input.lines.length) return;
+  const idOf = await ingredientIds(tx, kitchenId, userId, input.lines.map((line) => line.ingredient));
   await tx.insert(recipeLines).values(
     input.lines.map((line, position) => ({
       recipeId,

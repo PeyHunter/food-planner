@@ -8,6 +8,9 @@ export type Child = { id: string; name: string; birthday: string | null; sameAsD
 export const awayKinds = ["out", "takeout", "other"] as const;
 export type AwayKind = (typeof awayKinds)[number];
 export type Away = { kind: AwayKind; note: string };
+/** A lunch or breakfast can also be skipped: nothing that day, nothing to buy. */
+export const mealAwayKinds = [...awayKinds, "skip"] as const;
+export type MealAwayKind = (typeof mealAwayKinds)[number];
 export type ChildDayKind = "empty" | "same-as-dinner" | "recipe";
 export type ChildMealView = { kind: ChildDayKind; recipe: RecipeSummary | null; fromFreezer: boolean };
 /** The child's dinner; lunch and breakfast are there only when the kitchen plans that meal. */
@@ -30,7 +33,12 @@ export type SmallMeal = {
   fromFreezer: boolean;
   /** The dish taken from the freezer; null otherwise. */
   recipe: RecipeSummary | null;
-  away: Away | null;
+  away: { kind: MealAwayKind; note: string } | null;
+  /**
+   * Breakfast only: how many people have a usual breakfast. They have it on a day whose breakfast has nothing of its
+   * own (no dishes, leftovers, freezer portion or skip); anything of its own replaces every usual that day.
+   */
+  usual?: number;
   /** The dinner the night before when it can give leftovers (a planned recipe, not from the freezer); null otherwise. */
   lastNight: RecipeSummary | null;
 };

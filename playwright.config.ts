@@ -18,13 +18,15 @@ export default defineConfig({
   projects: webkit
     ? [{ name: "iphone-webkit", use: iPhoneWebKit, timeout: 60_000, testMatch: ["csp.spec.ts", "kids.spec.ts", "picker.spec.ts", "reach.spec.ts", "sheet.spec.ts", "week.spec.ts"] }]
     : [
-        { name: "iphone", use: iPhone, testIgnore: ["browse.spec.ts", "danish.spec.ts", "lunch.spec.ts", "nemlig.spec.ts", "security.spec.ts"] },
+        { name: "iphone", use: iPhone, testIgnore: ["breakfast.spec.ts", "browse.spec.ts", "danish.spec.ts", "lunch.spec.ts", "nemlig.spec.ts", "security.spec.ts"] },
         // "Log out everywhere else" ends peyton's logins in every other test running at the same time, so it runs alone.
         { name: "iphone-security", use: iPhone, testMatch: "security.spec.ts", dependencies: ["iphone"] },
         // Turns lunch on for the kitchen, which adds lunch lines to every week, so it runs alone.
         { name: "iphone-lunch", use: iPhone, testMatch: "lunch.spec.ts", dependencies: ["iphone-security"] },
+        // Turns breakfast on and changes Peyton's usual breakfast, so it runs alone too.
+        { name: "iphone-breakfast", use: iPhone, testMatch: "breakfast.spec.ts", dependencies: ["iphone-lunch"] },
         // Browse plans next week's Wednesday in the same kitchen as week.spec.ts, so it runs after the rest.
-        { name: "iphone-browse", use: iPhone, testMatch: "browse.spec.ts", dependencies: ["iphone-lunch"] },
+        { name: "iphone-browse", use: iPhone, testMatch: "browse.spec.ts", dependencies: ["iphone-breakfast"] },
         // Sets up nemlig.com for the kitchen from scratch, so it runs alone.
         { name: "iphone-nemlig", use: iPhone, testMatch: "nemlig.spec.ts", dependencies: ["iphone-browse"] },
         // Switches peyton to Danish and turns on nemlig.com for the kitchen, so it runs last, alone.

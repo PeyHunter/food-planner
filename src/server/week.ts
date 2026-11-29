@@ -20,11 +20,13 @@ import {
   mondayOf,
   sameAsDinnerPortion,
   smallMeals,
+  mealAwayKinds,
   weekDates,
   addDays,
   maxMealItems,
   slicesPerPortion,
   type AwayKind,
+  type MealAwayKind,
   type Child,
   type ChildDayKind,
   type ChildMealView,
@@ -42,6 +44,7 @@ import { addPortions, freezerCounts, takePortion, type Queries } from "./freezer
 import { hiddenCategoryList, kitchenMember, recipeSummaries, type MemberEnv } from "./recipes.ts";
 import { childFreezerPortions, childMeals, children, ingredients, planItems, planMeals, recipeLines, recipeTypes, recipes, rules } from "./schema.ts";
 import { sameGroceryAs } from "./same-grocery.ts";
+import { usualCount, usualRows } from "./usual-breakfast.ts";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const childKinds: ChildDayKind[] = ["empty", "same-as-dinner", "recipe"];
@@ -50,7 +53,7 @@ const dinnerMeal: Meal = "dinner";
 
 type Body = Record<string, unknown>;
 /** dishes: a dish is being added, so leftovers, the freezer and away make way. */
-type MealChange = { people?: number; leftoverPortions?: number | null; freezerRecipeId?: string | null; away?: { kind: AwayKind; note: string } | null; dishes?: true };
+type MealChange = { people?: number; leftoverPortions?: number | null; freezerRecipeId?: string | null; away?: { kind: MealAwayKind; note: string } | null; dishes?: true };
 type DinnerChange = { dinnerRecipeId?: string | null; people?: number; fromFreezer?: boolean; awayKind?: AwayKind | null; awayNote?: string };
 const readBody = async (request: { json(): Promise<unknown> }): Promise<Body> => {
   const body = await request.json().catch(() => undefined);
@@ -153,6 +156,7 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
       recipeRows.map(({ id, title, feeds }) => ({ id, title, feeds })),
     );
     const byId = new Map(summaries.map((summary) => [summary.id, summary]));
+    const usualPeople = small.includes("breakfast") ? usualCount(await usualRows(database, kitchenId)) : 0;
     const forChildren = new Set(recipeRows.filter((row) => row.ageFrom !== null || row.ageTo !== null).map((row) => row.id));
     const babyOnly = new Set(recipeRows.filter((row) => isBabyOnly(row.ageTo)).map((row) => row.id));
 
@@ -179,7 +183,8 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
         leftoverPortions: row?.leftoverPortions ?? null,
         fromFreezer: recipe !== null,
         recipe,
-        away: row?.awayKind && (awayKinds as readonly string[]).includes(row.awayKind) ? { kind: row.awayKind as AwayKind, note: row.awayNote } : null,
+        away: row?.awayKind && (mealAwayKinds as readonly string[]).includes(row.awayKind) ? { kind: row.awayKind as MealAwayKind, note: row.awayNote } : null,
+        ...(meal === "breakfast" ? { usual: usualPeople } : {}),
         lastNight: (before?.recipeId && !before.fromFreezer && byId.get(before.recipeId)) || null,
       };
     };
@@ -562,10 +567,10 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
       if (body.away === null) change.away = null;
       else {
         const away = (body.away ?? {}) as Body;
-        if (!(awayKinds as readonly string[]).includes(away.kind as string)) return c.json({ error: "Pick out, takeout or something else." }, 400);
+        if (!(mealAwayKinds as readonly string[]).includes(away.kind as string)) return c.json({ error: "Pick out, takeout, something else or skip." }, 400);
         const note = typeof away.note === "string" ? away.note.trim() : "";
         if (note.length > maxAwayNote) return c.json({ error: "Keep the note short." }, 400);
-        change.away = { kind: away.kind as AwayKind, note };
+        change.away = { kind: away.kind as MealAwayKind, note };
       }
     }
     if (!Object.keys(change).length) return c.json({ error: "Send people, leftovers, a dish from the freezer or away." }, 400);
