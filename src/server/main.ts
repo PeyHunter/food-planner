@@ -15,6 +15,7 @@ import { readSecretKey, secretStore } from "./secrets.ts";
 import { fakeClient, type PhotoRecipeClient } from "./photo-recipe.ts";
 import { fakeIdeasClient } from "./web-ideas.ts";
 import { addRygbrodOnce, addStarterRecipesOnce } from "./starter-recipes.ts";
+import { addUsualBreakfastsOnce } from "./usual-breakfast.ts";
 
 type Config = {
   databaseUrl: string;
@@ -117,11 +118,12 @@ if (!writable) {
 
 const database = connectDatabase(config.databaseUrl);
 await migrate(database);
-for (const { people, starter, extras, ...kitchen } of config.kitchens) {
+for (const { people, starter, extras, usualBreakfasts, ...kitchen } of config.kitchens) {
   const kitchenId = await ensureHousehold(database, people, kitchen);
   if (starter) await addStarterRecipesOnce(database, kitchenId, kitchen.language, extras);
   // Photos download in the background; failures are logged inside.
   await addRygbrodOnce(database, photoStore(photosDir), kitchenId, kitchen.language);
+  if (usualBreakfasts) await addUsualBreakfastsOnce(database, kitchenId, usualBreakfasts);
 }
 await reguessOtherShopSections(database);
 await applyCatalogPacks(database);

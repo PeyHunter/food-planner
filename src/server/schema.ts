@@ -418,3 +418,25 @@ export const hiddenCategories = pgTable("hidden_categories", { kitchenId: kitche
 
 /** Seeds already given to a kitchen (e.g. "rygbrod-2026-11"), so each goes in once even if its recipes are deleted. */
 export const kitchenSeeds = pgTable("kitchen_seeds", { kitchenId: kitchenId(), seed: text("seed").notNull() }, (table) => [primaryKey({ columns: [table.kitchenId, table.seed] })]);
+
+/** One item of a person's usual breakfast, eaten every day breakfast is on unless the day says otherwise. Each row is a login's or a child's. */
+export const usualBreakfasts = pgTable(
+  "usual_breakfasts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kitchenId: kitchenId(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    childId: uuid("child_id").references(() => children.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    ingredientId: uuid("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "restrict" }),
+    amount: doublePrecision("amount").notNull(),
+    unit: text("unit").notNull(),
+  },
+  (table) => [
+    index("usual_breakfasts_kitchen").on(table.kitchenId),
+    check("usual_breakfasts_one_person", sql`(${table.userId} is null) <> (${table.childId} is null)`),
+    check("usual_breakfasts_amount", sql`${table.amount} > 0`),
+  ],
+);

@@ -16,6 +16,7 @@ import { createStarterRoutes } from "./starter-recipes.ts";
 import { createVeggieRecipeRoutes } from "./veggie-recipe.ts";
 import { createIdeasRoutes } from "./web-ideas.ts";
 import type { OpenUrl } from "./link-recipe.ts";
+import { createUsualBreakfastRoutes } from "./usual-breakfast.ts";
 import { createWeekRoutes } from "./week.ts";
 
 export type AppDependencies = {
@@ -90,6 +91,7 @@ export function createApp(dependencies: AppDependencies) {
   app.route("/", createShoppingRoutes(dependencies));
   app.route("/", createFreezerRoutes(dependencies));
   app.route("/", createProfileRoutes(dependencies));
+  app.route("/", createUsualBreakfastRoutes(dependencies));
 
   return app;
 }
