@@ -101,6 +101,22 @@ test("capture the screens for review", async ({ page }) => {
     await page.goto("/#/kids");
   });
 
+  // 09: the shopping list with one line opened to show where it comes from.
+  await shot("09-shopping-sources", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const listed = await seed({
+      ...recipe(`Egg and leek tart ${stamp}`, 2, ["Vegetarian"], []),
+      lines: [
+        { amount: 6, unit: "pcs", ingredient: "Egg", note: "" },
+        { amount: 2, unit: "pcs", ingredient: "Leek", note: "" },
+        { amount: 200, unit: "g", ingredient: "Cheese", note: "grated" },
+      ],
+    } as unknown as ReturnType<typeof recipe>);
+    if (listed) await page.request.put(`/api/plan/days/${today}`, { data: { dinnerRecipeId: listed } });
+    await page.goto("/#/shopping");
+    await page.locator("li.item button.tick").first().click({ timeout: 10_000 });
+  });
+
   // Same two screens again at 320px wide, to check nothing overflows.
   await page.setViewportSize({ width: 320, height: 640 });
   await shot("01-recipes-grid-320", async () => {

@@ -284,7 +284,7 @@ function Line({
             {ticked ? "✓" : ""}
           </span>
         </button>
-        <button type="button" className="tick" aria-expanded={open} aria-controls={sourcesId} onClick={() => setOpen(!open)}>
+        <button type="button" className="tick" aria-expanded={open} aria-controls={open ? sourcesId : undefined} onClick={() => setOpen(!open)}>
           <span className="what">
             <strong>{ingredient.name}</strong>
             {pack && (

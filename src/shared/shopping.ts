@@ -130,7 +130,9 @@ function tidy(amount: number, unit: Unit): { amount: number; unit: Unit } {
 /** "2 eggs", "3 tomatoes". Danish names are kept as written. */
 const plural = (name: string, amount: number, language: Language) => {
   if (language !== "en" || amount <= 1 || /s$/i.test(name)) return name;
-  return /(o|ch|sh|x)$/i.test(name) ? `${name}es` : `${name}s`;
+  if (/^(tomato|potato)$/i.test(name) || /(ch|sh|x)$/i.test(name)) return `${name}es`;
+  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
+  return `${name}s`;
 };
 const show = (amount: number, unit: Unit, name: string, language: Language) =>
   unit === "pcs" ? `${formatAmount(amount)} ${plural(name, amount, language)}` : `${formatAmount(amount, unit)} ${translate(language, unit)} ${name}`;
