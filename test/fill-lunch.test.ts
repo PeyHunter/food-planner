@@ -101,3 +101,9 @@ test("the same input gives the same lunches", () => {
   const shuffled = input({ recipes: [shrimp, cheese, herring, egg] });
   expect(fillLunches(shuffled)).toEqual(fillLunches(input()));
 });
+
+test("the week spreads over every lunch recipe before any comes back", () => {
+  const eight = ["A", "B", "C", "D", "E", "F", "G", "H"].map((title) => madder(title));
+  const { fills } = fillLunches(input({ recipes: eight }));
+  expect(fills.map((fill) => fill.items.map((item) => item.recipeId).join(""))).toEqual(["ab", "cd", "ef", "gh", "ab"]);
+});

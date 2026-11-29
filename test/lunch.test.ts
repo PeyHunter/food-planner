@@ -211,13 +211,13 @@ test("Fill empty lunches: leftovers after a stew, two madder otherwise, and New 
   expect(((await filled.json()) as { note: string }).note).toBe("Filled 4 lunches, 1 with leftovers.");
   let view = await week();
   const lunches = view.days.map((day) => (day.lunch!.leftoverPortions ? `leftovers ${day.lunch!.leftoverPortions}` : day.lunch!.items.map((item) => `${item.recipe.title} ${item.portions}`).join(", ")));
-  expect(lunches).toEqual(["Egg rye 1, Herring rye 1", "leftovers 2", "Egg rye 2", "Herring rye 1, Shrimp rye 1", "Egg rye 2", "", ""]);
+  expect(lunches).toEqual(["Egg rye 1, Herring rye 1", "leftovers 2", "Egg rye 2", "Shrimp rye 1, Herring rye 1", "Egg rye 2", "", ""]);
   expect((await shopping()).Beef).toBe(400);
 
   const fresh = await call(`/api/plan/weeks/${monday}/lunches`, "POST", { mode: "all" });
   expect(((await fresh.json()) as { note: string }).note).toBe("Filled 5 lunches, 1 with leftovers.");
   view = await week();
-  expect(view.days.slice(0, 5).map((day) => day.lunch!.items.map((item) => item.recipe.title).join(", "))).toEqual(["Egg rye, Herring rye", "", "Egg rye, Herring rye", "Shrimp rye", "Egg rye, Herring rye"]);
+  expect(view.days.slice(0, 5).map((day) => day.lunch!.items.map((item) => item.recipe.title).join(", "))).toEqual(["Egg rye, Herring rye", "", "Shrimp rye, Egg rye", "Herring rye", "Shrimp rye, Egg rye"]);
   expect(view.days.slice(5).every((day) => !day.lunch!.planned)).toBe(true);
   expect((await call(`/api/plan/weeks/${monday}/lunches`, "POST", { mode: "some" })).status).toBe(400);
   // Monday's lunch could be Sunday's leftovers, but Sunday had no dinner.

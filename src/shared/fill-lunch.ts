@@ -47,7 +47,7 @@ export const madderShare = 0.5;
 /**
  * Plans Monday to Friday lunches, in order. Leftovers when the dinner the night before can stretch, one portion per
  * person. Otherwise two different lunch recipes, half a portion per person each, never one the day before had. Recipes
- * that use the most ingredients the week leaves over come first, then by title. With only one recipe left, it feeds
+ * used least so far this week come first, then those using the most ingredients the week leaves over, then by title. With only one recipe left, it feeds
  * everyone; with none, the day stays empty.
  */
 export function fillLunches({ mode, days, before, dinners, recipes, spare, language = "en" }: FillLunchInput): FillLunchResult {
@@ -64,9 +64,14 @@ export function fillLunches({ mode, days, before, dinners, recipes, spare, langu
   let open = 0;
   let empty = 0;
   let yesterday = before;
+  // Least used this week first, so the week spreads over every lunch recipe instead of swapping two pairs.
+  const used = new Map<string, number>();
+  const count = (id: string) => used.get(id) ?? 0;
+  const note = (ids: string[]) => ids.forEach((id) => used.set(id, count(id) + 1));
   for (const day of days) {
     if (mode === "empty" && day.planned) {
       yesterday = day.recipeIds;
+      note(day.recipeIds);
       continue;
     }
     open++;
@@ -76,7 +81,10 @@ export function fillLunches({ mode, days, before, dinners, recipes, spare, langu
       yesterday = [];
       continue;
     }
-    const picks = ranked.filter((recipe) => !yesterday.includes(recipe.id)).slice(0, 2);
+    const picks = ranked
+      .filter((recipe) => !yesterday.includes(recipe.id))
+      .sort((a, b) => count(a.id) - count(b.id))
+      .slice(0, 2);
     if (!picks.length) {
       empty++;
       yesterday = [];
@@ -85,6 +93,7 @@ export function fillLunches({ mode, days, before, dinners, recipes, spare, langu
     const portions = picks.length === 2 ? day.people * madderShare : day.people;
     fills.push({ date: day.date, leftoverPortions: null, items: picks.map((recipe) => ({ recipeId: recipe.id, portions })) });
     yesterday = picks.map((recipe) => recipe.id);
+    note(yesterday);
   }
 
   if (!open) return { fills, note: tr("Nothing to fill. Every lunch is already planned.") };
