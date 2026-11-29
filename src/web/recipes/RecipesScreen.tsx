@@ -20,14 +20,14 @@ type Route =
   | { screen: "categories" }
   | { screen: "from-photo" }
   | { screen: "from-link" }
-  | { screen: "freezer" }
+  | { screen: "freezer"; child: string | null }
   | { screen: "can-make" }
   | { screen: "recipe"; id: string; week: string | null }
   | { screen: "edit"; id: string }
   | { screen: "vegetarian"; id: string }
   | { screen: "save"; token: string };
 
-// #/recipes (the Recipes tab: grid or book), #/recipes/list (the same tab, grid view), #/recipes/new[?from=7], #/recipes/ingredients, #/recipes/categories, #/recipes/from-photo, #/recipes/from-link, #/recipes/freezer, #/recipes/can-make, #/recipes/<id>, #/recipes/<id>/edit, #/recipes/<id>/vegetarian, #/recipes/save/<share token>
+// #/recipes (the Recipes tab: grid or book), #/recipes/list (the same tab, grid view), #/recipes/new[?from=7], #/recipes/ingredients, #/recipes/categories, #/recipes/from-photo, #/recipes/from-link, #/recipes/freezer[?child=<id>], #/recipes/can-make, #/recipes/<id>, #/recipes/<id>/edit, #/recipes/<id>/vegetarian, #/recipes/save/<share token>
 function readRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
   const [, section, id, action] = path.split("/");
@@ -37,7 +37,8 @@ function readRoute(hash: string): Route {
     return { screen: "new", start: { tags: params.getAll("tag"), ageFrom: params.get("from") ?? "" } };
   }
   if (id === "save" && action) return { screen: "save", token: action };
-  if (id === "list" || id === "ingredients" || id === "categories" || id === "from-photo" || id === "from-link" || id === "freezer" || id === "can-make") return { screen: id };
+  if (id === "freezer") return { screen: "freezer", child: new URLSearchParams(query).get("child") };
+  if (id === "list" || id === "ingredients" || id === "categories" || id === "from-photo" || id === "from-link" || id === "can-make") return { screen: id };
   if (action === "edit" || action === "vegetarian") return { screen: action, id };
   return { screen: "recipe", id, week: new URLSearchParams(query).get("week") };
 }
@@ -64,7 +65,7 @@ export function RecipesScreen() {
       {route.screen === "categories" && <CategoriesScreen />}
       {route.screen === "from-photo" && <PhotoRecipeScreen />}
       {route.screen === "from-link" && <LinkRecipeScreen />}
-      {route.screen === "freezer" && <FreezerScreen />}
+      {route.screen === "freezer" && <FreezerScreen child={route.child} />}
       {route.screen === "can-make" && <CanMakeScreen />}
       {route.screen === "edit" && <RecipeForm key={route.id} id={route.id} />}
       {route.screen === "vegetarian" && <VegetarianDraftForm key={route.id} id={route.id} />}

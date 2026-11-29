@@ -535,8 +535,8 @@
 }
 
 .recipes .stepper button {
-  inline-size: 2.6rem;
-  block-size: 2.6rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
   padding: 0;
   border: var(--r-line);
   border-radius: 50%;
@@ -936,6 +936,16 @@
 .recipes .freezer {
   display: grid;
   gap: 1rem;
+}
+
+.recipes .freezer-switch .chip {
+  min-block-size: 2.75rem;
+}
+
+/* A child's freezer is hers: lilac, the child colour, like the Kids tab. */
+.recipes .freezer-switch .chip.kid[aria-pressed="true"] {
+  background: var(--lilac);
+  color: var(--ink);
 }
 
 .recipes .freezer-rows {

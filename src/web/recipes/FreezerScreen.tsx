@@ -1,11 +1,58 @@
 import { useEffect, useState } from "react";
 import { t } from "../i18n.ts";
+import type { ChildView } from "../../shared/children.ts";
 import type { FreezerItem } from "../../shared/week.ts";
+import { ChildFreezer } from "../kids/ChildFreezer.tsx";
+import { getChildren } from "../kids/api.ts";
 import { addToFreezer, getFreezer } from "./api.ts";
 import { TypeStickers } from "./RecipePage.tsx";
 
-/** What is in the freezer, with − / + to put it right. */
-export function FreezerScreen() {
+/** The Freezer: the kitchen's, or one child's when `child` (from ?child=<id>) names one. The switch shows only when there are kids. */
+export function FreezerScreen({ child }: { child: string | null }) {
+  const [kids, setKids] = useState<ChildView[]>();
+  const [problem, setProblem] = useState<string>();
+
+  useEffect(() => {
+    getChildren().then(setKids, (error: Error) => setProblem(error.message));
+  }, []);
+
+  // An unknown id falls back to the kitchen's freezer rather than an empty page.
+  const kid = kids?.find((entry) => entry.id === child);
+  // Wait for the kids before showing the kitchen, so a child link doesn't flash the kitchen first.
+  const ready = kids !== undefined || problem !== undefined || child === null;
+  const show = (id: string | null) => window.location.replace(id ? `#/recipes/freezer?child=${encodeURIComponent(id)}` : "#/recipes/freezer");
+
+  return (
+    <section className="freezer">
+      <nav className="bar">
+        <a className="back" href="#/recipes" aria-label={t("Back to recipes")}>
+          ←
+        </a>
+        <h2>
+          <span aria-hidden="true">❄ </span>{t("Freezer")}
+        </h2>
+        <span />
+      </nav>
+      {kids && kids.length > 0 && (
+        <div className="chips freezer-switch" role="group" aria-label={t("Whose freezer?")}>
+          <button type="button" className="chip" aria-pressed={!kid} onClick={() => show(null)}>
+            {t("Kitchen")}
+          </button>
+          {kids.map((entry) => (
+            <button key={entry.id} type="button" className="chip kid" aria-pressed={entry.id === kid?.id} onClick={() => show(entry.id)}>
+              🧒 {entry.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {problem && <p role="alert">{problem}</p>}
+      {kid ? <ChildFreezer key={kid.id} kid={kid} /> : ready && <KitchenFreezer />}
+    </section>
+  );
+}
+
+/** What is in the kitchen's freezer, with − / + to put it right. */
+function KitchenFreezer() {
   const [items, setItems] = useState<FreezerItem[]>();
   const [problem, setProblem] = useState<string>();
 
@@ -30,16 +77,7 @@ export function FreezerScreen() {
   };
 
   return (
-    <section className="freezer">
-      <nav className="bar">
-        <a className="back" href="#/recipes" aria-label={t("Back to recipes")}>
-          ←
-        </a>
-        <h2>
-          <span aria-hidden="true">❄ </span>{t("Freezer")}
-        </h2>
-        <span />
-      </nav>
+    <>
       {problem && <p role="alert">{problem}</p>}
       {items && items.length === 0 && <p className="hint">{t("Nothing in the freezer. After you cook a freezable dish, press \"I made this\" and put the spare portions here.")}</p>}
       <ul className="freezer-rows">
@@ -66,6 +104,6 @@ export function FreezerScreen() {
           </li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }
