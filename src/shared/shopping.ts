@@ -1,6 +1,6 @@
 import { localeOf, translate } from "./i18n.ts";
 import type { Language } from "./profile.ts";
-import { shopSections, type ShopSection } from "./recipes.ts";
+import { shopSections, type Meal, type ShopSection } from "./recipes.ts";
 import { addDays, mondayOf, sameAsDinnerPortion } from "./week.ts";
 import { convert, formatAmount, isMeasured, kindOf, roundUp, type Kind, type Unit } from "./units.ts";
 
@@ -27,13 +27,14 @@ export type ShoppingDay = {
   dinner: ShoppingRecipe | null;
   /** More dishes for the same dinner, for the same people. */
   sides?: ShoppingRecipe[];
-  childMeals: { childName: string; recipe: ShoppingRecipe }[];
+  /** A child's own dish; dinner unless the meal says otherwise. */
+  childMeals: { childName: string; recipe: ShoppingRecipe; meal?: Meal }[];
   /** Portions the dinner makes on top, for the next day's lunch or breakfast leftovers. */
-  leftoverPortions?: number;
+  leftovers?: { meal: Meal; portions: number }[];
   /** The day's lunch and breakfast dishes, each for its own number of portions. */
-  mealItems?: { recipe: ShoppingRecipe; portions: number }[];
-  /** Everyone's usual breakfast items that day, each amount for one person. */
-  usualBreakfast?: ShoppingRecipe["lines"];
+  mealItems?: { recipe: ShoppingRecipe; portions: number; meal: Meal }[];
+  /** Everyone's usual breakfast items that day, each amount for one person, with whose it is. */
+  usualBreakfast?: (ShoppingRecipe["lines"][number] & { who?: string })[];
 };
 
 export type ShoppingLine = {
@@ -47,9 +48,11 @@ export type ShoppingLine = {
   leftover: string | null;
   /** The same leftover as an amount, for "125 g left over" on the list. */
   spare: { amount: number; unit: Unit } | null;
+  /** "50 g carrots short": one pack less was enough, as it misses 5% or less. */
+  short: string | null;
   /** True when a pack size would help: a weight or volume with no pack size yet. */
   needsPackSize: boolean;
-  /** "Mon: Salmon bake", "Tue: Cod mash for Runi Lee". */
+  /** Where it comes from, by day then meal: "Mon · Dinner · Chili (+2 for Tuesday's lunch)", "Tue · Lunch · Cod mash for Runi Lee". */
   meals: string[];
 };
 export type ShoppingSection = { section: ShopSection; lines: ShoppingLine[] };
@@ -104,6 +107,10 @@ const shortDayFormats: Record<Language, Intl.DateTimeFormat> = {
 };
 // Formatting is slow even with one formatter, and Reduce waste builds the list for each dish and day it tries.
 const shortDays = new Map<string, string>();
+const longDayFormats: Record<Language, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat(localeOf("en"), { weekday: "long", timeZone: "UTC" }),
+  da: new Intl.DateTimeFormat(localeOf("da"), { weekday: "long", timeZone: "UTC" }),
+};
 const shortDay = (date: string, language: Language) => {
   const key = `${language}:${date}`;
   let label = shortDays.get(key);
@@ -124,7 +131,15 @@ const show = (amount: number, unit: Unit, name: string, language: Language) =>
   unit === "pcs" ? `${formatAmount(amount)} ${name}` : `${formatAmount(amount, unit)} ${translate(language, unit)} ${name}`;
 
 type Part = { amount: number; unit: Unit };
-type Group = { ingredient: ShoppingIngredient; measure: Measure; parts: Part[]; meals: string[] };
+/** A source label with its place in the day: date, then breakfast, lunch, dinner. */
+type Source = { label: string; order: string };
+type Group = { ingredient: ShoppingIngredient; measure: Measure; parts: Part[]; meals: Source[] };
+const mealOrder: Meal[] = ["breakfast", "lunch", "dinner"];
+const mealName = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" } as const;
+const addSource = (meals: Source[], source: Source) => {
+  if (!meals.some((meal) => meal.label === source.label)) meals.push(source);
+};
+const sortedLabels = (meals: Source[]) => [...meals].sort((a, b) => a.order.localeCompare(b.order)).map((meal) => meal.label);
 
 /** The total of one ingredient in one measure, rounded up once after adding. */
 function total(measure: Exclude<Measure, "none">, parts: Part[]): { amount: number; unit: Unit } {
@@ -141,15 +156,22 @@ function total(measure: Exclude<Measure, "none">, parts: Part[]): { amount: numb
 
 function packsFor(amount: number, unit: Unit, ingredient: ShoppingIngredient, language: Language) {
   const { packAmount, packUnit } = ingredient;
-  if (packAmount === null || packUnit === null) return { packs: null, leftover: null, spare: null };
-  if (kindOf(unit) !== kindOf(packUnit)) return { packs: null, leftover: null, spare: null };
+  const none = { packs: null, leftover: null, spare: null, short: null };
+  if (packAmount === null || packUnit === null) return none;
+  if (kindOf(unit) !== kindOf(packUnit)) return none;
   const needed = convert(amount, unit, packUnit);
   const packs = Math.max(1, Math.ceil(needed / packAmount - 1e-9));
   const spare = packs * packAmount - needed;
-  if (spare <= packAmount * 1e-6) return { packs, leftover: null, spare: null };
+  const name = ingredient.name.toLowerCase();
+  if (spare <= packAmount * 1e-6) return { packs, leftover: null, spare: null, short: null };
+  // Missing 5% or less is not worth a whole extra pack.
+  const missing = needed - (packs - 1) * packAmount;
+  if (packs > 1 && missing <= 0.05 * needed + 1e-9) {
+    const gap = tidy(missing, packUnit);
+    return { packs: packs - 1, leftover: null, spare: null, short: translate(language, "{amount} short", { amount: show(gap.amount, gap.unit, name, language) }) };
+  }
   const left = tidy(spare, packUnit);
-  const shown = show(left.amount, left.unit, ingredient.name.toLowerCase(), language);
-  return { packs, leftover: translate(language, "{amount} left", { amount: shown }), spare: left };
+  return { packs, leftover: translate(language, "{amount} left", { amount: show(left.amount, left.unit, name, language) }), spare: left, short: null };
 }
 
 /**
@@ -158,7 +180,7 @@ function packsFor(amount: number, unit: Unit, ingredient: ShoppingIngredient, la
  */
 export function buildShoppingList(days: ShoppingDay[], language: Language = "en"): ShoppingSection[] {
   const groups = new Map<string, Group>();
-  const add = (recipe: ShoppingRecipe, eaters: number, meal: string) => {
+  const add = (recipe: ShoppingRecipe, eaters: number, meal: Source) => {
     for (const written of recipe.lines) {
       if (written.ingredient.alwaysAtHome) continue;
       const line = { ...written, ...asSold(written.amount, written.unit, written.ingredient) };
@@ -167,36 +189,55 @@ export function buildShoppingList(days: ShoppingDay[], language: Language = "en"
       let group = groups.get(key);
       if (!group) groups.set(key, (group = { ingredient: line.ingredient, measure, parts: [], meals: [] }));
       if (measure !== "none") group.parts.push({ amount: (line.amount! * eaters) / recipe.feeds, unit: line.unit! });
-      if (!group.meals.includes(meal)) group.meals.push(meal);
+      addSource(group.meals, meal);
     }
   };
   for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
     const label = shortDay(day.date, language);
+    const source = (meal: Meal, text: string): Source => ({
+      label: `${label} · ${translate(language, mealName[meal])} · ${text}`,
+      order: `${day.date}:${mealOrder.indexOf(meal)}`,
+    });
     const eaters = day.people + day.sameAsDinner * sameAsDinnerPortion;
-    if (day.dinner) add(day.dinner, eaters + (day.leftoverPortions ?? 0), `${label}: ${day.dinner.title}`);
-    for (const side of day.sides ?? []) add(side, eaters, `${label}: ${side.title}`);
-    for (const item of day.mealItems ?? []) add(item.recipe, item.portions, `${label}: ${item.recipe.title}`);
-    if (day.usualBreakfast?.length) add({ title: "", feeds: 1, lines: day.usualBreakfast }, 1, `${label}: ${translate(language, "Breakfast")}`);
-    for (const meal of day.childMeals) add(meal.recipe, childPortion, `${label}: ${translate(language, "{title} for {name}", { title: meal.recipe.title, name: meal.childName })}`);
+    const leftovers = (day.leftovers ?? []).filter((leftover) => leftover.portions > 0);
+    const tomorrow = longDayFormats[language].format(new Date(`${addDays(day.date, 1)}T00:00:00Z`));
+    const extra = leftovers.map((leftover) =>
+      translate(language, "+{n} for {day}'s {meal}", { n: formatAmount(leftover.portions), day: tomorrow, meal: translate(language, mealName[leftover.meal]).toLowerCase() }),
+    );
+    const extraPortions = leftovers.reduce((sum, leftover) => sum + leftover.portions, 0);
+    if (day.dinner) add(day.dinner, eaters + extraPortions, source("dinner", extra.length ? `${day.dinner.title} (${extra.join(", ")})` : day.dinner.title));
+    for (const side of day.sides ?? []) add(side, eaters, source("dinner", side.title));
+    for (const item of day.mealItems ?? []) add(item.recipe, item.portions, source(item.meal, item.recipe.title));
+    // One source per item, naming just the people whose usual has it.
+    for (const line of day.usualBreakfast ?? []) {
+      const who = [...new Set((day.usualBreakfast ?? []).filter((other) => other.ingredient.id === line.ingredient.id && other.who).map((other) => other.who!))];
+      const usual = translate(language, "Usual");
+      add({ title: "", feeds: 1, lines: [line] }, 1, source("breakfast", who.length ? `${usual} (${who.join(", ")})` : usual));
+    }
+    for (const meal of day.childMeals) add(meal.recipe, childPortion, source(meal.meal ?? "dinner", translate(language, "{title} for {name}", { title: meal.recipe.title, name: meal.childName })));
   }
 
   const lines: ShoppingLine[] = [];
   for (const [key, group] of groups) {
-    const { ingredient, measure, meals } = group;
+    const { ingredient, measure } = group;
     if (measure === "none") {
       // "Salt, to taste" next to "5 ml salt" is the same thing to buy.
       const measured = ["mass", "volume", "pcs", "bag"].map((other) => groups.get(`${ingredient.id}:${other}`)).find(Boolean);
       if (measured) {
-        for (const meal of meals) if (!measured.meals.includes(meal)) measured.meals.push(meal);
+        for (const meal of group.meals) addSource(measured.meals, meal);
         continue;
       }
-      lines.push({ key, ingredient, amount: null, unit: null, packs: null, leftover: null, spare: null, needsPackSize: false, meals });
+      lines.push({ key, ingredient, amount: null, unit: null, packs: null, leftover: null, spare: null, short: null, needsPackSize: false, meals: sortedLabels(group.meals) });
       continue;
     }
+  }
+  // Second pass, so sources merged in from "to taste" lines above are counted.
+  for (const [key, group] of groups) {
+    const { ingredient, measure } = group;
+    if (measure === "none") continue;
     const { amount, unit } = total(measure, group.parts);
-    const { packs, leftover, spare } = packsFor(amount, unit, ingredient, language);
     // Pieces and bags are bought as counted ("3 onions"), so only weights and volumes ask for a pack size.
-    lines.push({ key, ingredient, amount, unit, packs, leftover, spare, needsPackSize: ingredient.packAmount === null && isMeasured(measure), meals });
+    lines.push({ key, ingredient, amount, unit, ...packsFor(amount, unit, ingredient, language), needsPackSize: ingredient.packAmount === null && isMeasured(measure), meals: sortedLabels(group.meals) });
   }
 
   return shopSections

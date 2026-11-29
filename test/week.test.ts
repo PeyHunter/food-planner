@@ -280,7 +280,7 @@ test("a dinner can have extra dishes that go on the shopping list for the same p
 
   const shopping = (await (await call(`/api/shopping/${monday}?days=${wednesday}`)).json()) as { sections: { lines: { amount: number; unit: string; meals: string[] }[] }[] };
   const spinach = shopping.sections.flatMap((section) => section.lines)[0]!;
-  expect([spinach.amount, spinach.unit, spinach.meals]).toEqual([2, "bag", ["Wed: Green salad"]]);
+  expect([spinach.amount, spinach.unit, spinach.meals]).toEqual([2, "bag", ["Wed · Dinner · Green salad"]]);
 
   const position = view.days[2]!.sides[0]!.position;
   expect((await call(`/api/plan/days/${wednesday}/sides/${position}`, "DELETE")).status).toBe(204);
