@@ -57,6 +57,16 @@ test("two phones share one list: packs, leftovers, pack size, ticks and extras",
   await expect(carrotLine(peyton)).toContainText("Buy 1 pack (1 kg)");
   await expect(carrotLine(peyton)).toContainText("You need 400 g · 600 g left over");
 
+  // Tapping the line (not its box) shows where it comes from, and a second tap closes it; the tick is untouched.
+  const sources = carrotLine(peyton).getByRole("list", { name: `Where ${carrots} comes from` });
+  const opener = carrotLine(peyton).getByRole("button", { name: /From 1 meal/ });
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await expect(sources.getByRole("listitem")).toHaveText([new RegExp(`^\\w{3} · Dinner · Parsnip and leek pie ${stamp}$`)]);
+  await expect(peyton.getByRole("checkbox", { name: new RegExp(carrots) })).not.toBeChecked();
+  await opener.click();
+  await expect(sources).toBeHidden();
+
   // New ingredients get a guessed shop section. Onions are counted, so they never ask for a pack size.
   const vegetables = peyton.getByRole("region", { name: "Vegetables" });
   const onionLine = vegetables.getByRole("listitem").filter({ has: peyton.getByRole("checkbox", { name: new RegExp(onions) }) });

@@ -274,31 +274,45 @@ function Line({
   const { packAmount, packUnit } = ingredient;
   const pack = line.packs !== null && packAmount !== null && packUnit !== null ? `${formatAmount(packAmount, packUnit)} ${t(packUnit)}` : null;
   const need = line.amount !== null && line.unit !== null ? amountText(line.amount, line.unit) : null;
+  const [open, setOpen] = useState(false);
+  const sourcesId = `from-${line.key}`;
   return (
     <li className={ticked ? "item done" : "item"}>
-      <button type="button" role="checkbox" aria-checked={ticked} className="tick" onClick={() => onTick(!ticked)}>
-        <span className="box" aria-hidden="true">
-          {ticked ? "✓" : ""}
-        </span>
-        <span className="what">
-          <strong>{ingredient.name}</strong>
-          {pack && (
-            <>
-              <span className="buy">
-                {packAmount === 1 && packUnit === "pcs"
-                  ? t("Buy {amount}", { amount: amountText(line.packs ?? 0, "pcs") })
-                  : t(line.packs === 1 ? "Buy 1 pack ({pack})" : "Buy {n} packs ({pack} each)", { n: line.packs ?? 0, pack })}
-              </span>
-              <span className="need">
-                {t("You need {amount}", { amount: need ?? "" })}
-                {line.spare && ` · ${t("{amount} left over", { amount: amountText(line.spare.amount, line.spare.unit) })}`}
-              </span>
-            </>
-          )}
-          <small>{line.meals.join(" · ")}</small>
-        </span>
-        {!pack && need && <span className="amount">{need}</span>}
-      </button>
+      <div className="row">
+        <button type="button" role="checkbox" aria-checked={ticked} aria-label={ingredient.name} className="tick-box" onClick={() => onTick(!ticked)}>
+          <span className="box" aria-hidden="true">
+            {ticked ? "✓" : ""}
+          </span>
+        </button>
+        <button type="button" className="tick" aria-expanded={open} aria-controls={open ? sourcesId : undefined} onClick={() => setOpen(!open)}>
+          <span className="what">
+            <strong>{ingredient.name}</strong>
+            {pack && (
+              <>
+                <span className="buy">
+                  {packAmount === 1 && packUnit === "pcs"
+                    ? t("Buy {amount}", { amount: amountText(line.packs ?? 0, "pcs") })
+                    : t(line.packs === 1 ? "Buy 1 pack ({pack})" : "Buy {n} packs ({pack} each)", { n: line.packs ?? 0, pack })}
+                </span>
+                <span className="need">
+                  {t("You need {amount}", { amount: need ?? "" })}
+                  {line.spare && ` · ${t("{amount} left over", { amount: amountText(line.spare.amount, line.spare.unit) })}`}
+                  {line.short && ` · ${line.short}`}
+                </span>
+              </>
+            )}
+            <small className="from">{t(line.meals.length === 1 ? "From 1 meal" : "From {n} meals", { n: line.meals.length })}</small>
+          </span>
+          {!pack && need && <span className="amount">{need}</span>}
+        </button>
+      </div>
+      {open && (
+        <ul className="sources" id={sourcesId} aria-label={t("Where {name} comes from", { name: ingredient.name })}>
+          {line.meals.map((meal) => (
+            <li key={meal}>{meal}</li>
+          ))}
+        </ul>
+      )}
       {!editing && (
         <div className="line-tools">
           {line.needsPackSize && (

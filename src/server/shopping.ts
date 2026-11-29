@@ -118,10 +118,10 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
     return dates.map((date) => {
       const row = dayRows.find((day) => day.date === date);
       const tomorrow = addDays(date, 1);
-      const leftoverPortions = small.reduce((sum, meal) => {
+      const leftovers = small.flatMap((meal) => {
         const next = allRows.find((other) => other.date === tomorrow && other.meal === meal);
-        return sum + (next?.leftoverPortions ? next.leftoverPortions + sameAs(tomorrow, meal) : 0);
-      }, 0);
+        return next?.leftoverPortions ? [{ meal, portions: next.leftoverPortions + sameAs(tomorrow, meal) }] : [];
+      });
       const mealItems = small.flatMap((meal) => {
         const own = allRows.find((other) => other.date === date && other.meal === meal);
         const people = own?.people ?? defaultPeople;
@@ -130,7 +130,7 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
           .filter((item) => item.date === date && item.meal === meal)
           .flatMap((item) => {
             const recipe = byId.get(item.recipeId);
-            return recipe ? [{ recipe, portions: (item.portions ?? people) * scale }] : [];
+            return recipe ? [{ recipe, portions: (item.portions ?? people) * scale, meal }] : [];
           });
       });
       // Usual breakfasts, unless the day's breakfast has something of its own; a child's own breakfast replaces just theirs.
@@ -143,10 +143,10 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
         ? []
         : usuals
             .filter((usual) => usual.childId === null || !childOwn(usual.childId))
-            .map(({ amount, unit, ingredient }) => ({ amount, unit, ingredient: aliases.get(ingredient.id) ?? ingredient }));
+            .map(({ amount, unit, ingredient, name }) => ({ amount, unit, ingredient: aliases.get(ingredient.id) ?? ingredient, who: name }));
       const smallChildMeals = smallChildRows.flatMap((meal) => {
         const recipe = meal.date === date && meal.kind === "recipe" && !meal.fromFreezer && meal.recipeId ? byId.get(meal.recipeId) : undefined;
-        return recipe ? [{ childName: meal.name, recipe }] : [];
+        return recipe ? [{ childName: meal.name, recipe, meal: meal.meal as Meal }] : [];
       });
       const meals = childRows.filter((meal) => meal.date === date);
       // A child who eats the dinner by default does so on any day with a dinner and nothing else planned for them.
@@ -166,7 +166,7 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
           }),
           ...smallChildMeals,
         ],
-        ...(small.length ? { leftoverPortions, mealItems } : {}),
+        ...(small.length ? { leftovers, mealItems } : {}),
         ...(usualBreakfast.length ? { usualBreakfast } : {}),
       };
     });

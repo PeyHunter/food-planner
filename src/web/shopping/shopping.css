@@ -16,6 +16,14 @@
 .shopping .item{display:grid;gap:.35rem;padding:.35rem;border:var(--line) solid var(--ink);border-radius:1.2rem;background:var(--paper);box-shadow:2px 2px 0 var(--ink)}
 .shopping .tick{display:flex;align-items:center;gap:.75rem;inline-size:100%;min-block-size:3.5rem;padding:.4rem .5rem;border:0;border-radius:.9rem;background:none;text-align:start}
 .shopping .tick:active{background:var(--mint-soft)}
+/* Line rows: the box ticks, the rest opens where the item comes from. */
+.shopping .row{display:flex;align-items:center}
+.shopping .tick-box{display:grid;place-items:center;flex:none;inline-size:3rem;min-block-size:3.5rem;padding:0;border:0;border-radius:.9rem;background:none}
+.shopping .tick-box:active{background:var(--mint-soft)}
+.shopping .row .tick{padding-inline-start:.25rem}
+.shopping .from::after{content:" ▾"}
+.shopping [aria-expanded=true] .from::after{content:" ▴"}
+.shopping .item .sources{list-style:none;display:grid;gap:.3rem;margin:0 .5rem .4rem 3rem;padding:.5rem .7rem;border:var(--line-thin) dashed var(--ink);border-radius:.9rem;background:var(--mint-soft);font-size:.85rem;font-weight:700}
 .shopping .box{display:grid;place-items:center;flex:none;inline-size:2rem;block-size:2rem;border:var(--line) solid var(--ink);border-radius:.6rem;background:var(--paper);font-weight:800}
 .shopping .what{display:grid;gap:.1rem;flex:1}
 .shopping .what strong{font-size:1.1rem;letter-spacing:-.01em;line-height:1.15}

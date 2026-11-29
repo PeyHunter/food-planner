@@ -43,13 +43,13 @@ describe("scaling", () => {
   test("a child recipe that feeds 1 is used as written", () => {
     const mash = recipe("V1 Runi mash", 1, [[150, "g", carrot]]);
     const view = line([day("2026-03-02", null, { childMeals: [{ childName: "Runi Lee", recipe: mash }] })], "Carrots");
-    expect(view).toMatchObject({ amount: 150, unit: "g", meals: ["Mon: V1 Runi mash for Runi Lee"] });
+    expect(view).toMatchObject({ amount: 150, unit: "g", meals: ["Mon · Dinner · V1 Runi mash for Runi Lee"] });
   });
 
   test("a child recipe adds one of its servings: amounts / feeds", () => {
     const mash = recipe("Cod mash", 2, [[200, "g", carrot]]);
     const view = line([day("2026-03-02", null, { childMeals: [{ childName: "Runi Lee", recipe: mash }] })], "Carrots");
-    expect(view).toMatchObject({ amount: 100, unit: "g", meals: ["Mon: Cod mash for Runi Lee"] });
+    expect(view).toMatchObject({ amount: 100, unit: "g", meals: ["Mon · Dinner · Cod mash for Runi Lee"] });
   });
 
   test("pieces round up to whole after adding, not before", () => {
@@ -76,7 +76,7 @@ describe("scaling", () => {
   test("leftovers for the next day's lunch add their portions to the dinner, not its sides", () => {
     const soup = recipe("Soup", 2, [[200, "g", carrot]]);
     const salad = recipe("Salad", 2, [[100, "g", onion]]);
-    const days = [day("2026-03-02", soup, { sides: [salad], leftoverPortions: 3 })];
+    const days = [day("2026-03-02", soup, { sides: [salad], leftovers: [{ meal: "lunch", portions: 3 }] })];
     expect(line(days, "Carrots").amount).toBe(500);
     expect(line(days, "Onion").amount).toBe(100);
   });
@@ -84,8 +84,8 @@ describe("scaling", () => {
   test("lunch dishes count for their own portions and merge with the dinner", () => {
     const soup = recipe("Soup", 2, [[200, "g", carrot]]);
     const madder = recipe("Carrot rye", 1, [[30, "g", carrot]]);
-    const days = [day("2026-03-02", soup, { mealItems: [{ recipe: madder, portions: 1.5 }] }), day("2026-03-03", null, { mealItems: [{ recipe: madder, portions: 1 }] })];
-    expect(line(days, "Carrots")).toMatchObject({ amount: 275, meals: ["Mon: Soup", "Mon: Carrot rye", "Tue: Carrot rye"] });
+    const days = [day("2026-03-02", soup, { mealItems: [{ recipe: madder, portions: 1.5, meal: "lunch" }] }), day("2026-03-03", null, { mealItems: [{ recipe: madder, portions: 1, meal: "lunch" }] })];
+    expect(line(days, "Carrots")).toMatchObject({ amount: 275, meals: ["Mon · Lunch · Carrot rye", "Mon · Dinner · Soup", "Tue · Lunch · Carrot rye"] });
   });
 });
 
@@ -93,7 +93,7 @@ describe("adding up", () => {
   test("adds the same ingredient across dinners after converting units", () => {
     const a = recipe("A", 2, [[0.5, "kg", carrot]]);
     const b = recipe("B", 2, [[300, "g", carrot]]);
-    expect(line([day("2026-03-02", a), day("2026-03-03", b)], "Carrots")).toMatchObject({ amount: 800, unit: "g", meals: ["Mon: A", "Tue: B"] });
+    expect(line([day("2026-03-02", a), day("2026-03-03", b)], "Carrots")).toMatchObject({ amount: 800, unit: "g", meals: ["Mon · Dinner · A", "Tue · Dinner · B"] });
     const c = recipe("C", 2, [[900, "g", carrot]]);
     expect(line([day("2026-03-02", a), day("2026-03-03", c)], "Carrots")).toMatchObject({ amount: 1.4, unit: "kg" });
   });
@@ -126,10 +126,10 @@ describe("adding up", () => {
     const pepper = ingredient("Pepper", "Dry goods");
     const a = recipe("A", 2, [[null, null, pepper]]);
     const b = recipe("B", 2, [[5, "ml", pepper]]);
-    expect(line([day("2026-03-02", a), day("2026-03-03", a)], "Pepper")).toMatchObject({ amount: null, needsPackSize: false, meals: ["Mon: A", "Tue: A"] });
+    expect(line([day("2026-03-02", a), day("2026-03-03", a)], "Pepper")).toMatchObject({ amount: null, needsPackSize: false, meals: ["Mon · Dinner · A", "Tue · Dinner · A"] });
     const both = lines([day("2026-03-02", a), day("2026-03-03", b)]).filter((one) => one.ingredient.name === "Pepper");
     expect(both).toHaveLength(1);
-    expect(both[0]).toMatchObject({ amount: 5, unit: "ml", meals: ["Tue: B", "Mon: A"] });
+    expect(both[0]).toMatchObject({ amount: 5, unit: "ml", meals: ["Mon · Dinner · A", "Tue · Dinner · B"] });
   });
 
   test("the same dinner twice in one recipe line list is named once", () => {
@@ -137,7 +137,7 @@ describe("adding up", () => {
       [100, "g", carrot],
       [100, "g", carrot],
     ]);
-    expect(line([day("2026-03-02", a)], "Carrots")).toMatchObject({ amount: 200, meals: ["Mon: A"] });
+    expect(line([day("2026-03-02", a)], "Carrots")).toMatchObject({ amount: 200, meals: ["Mon · Dinner · A"] });
   });
 });
 
@@ -237,7 +237,7 @@ describe("several days combine into one list", () => {
     const list = lines([day("2026-11-25", bolognese, { people: 4 }), day("2026-11-26", chili, { people: 4 })]);
     const can = list.filter((one) => one.ingredient.name === "Chopped tomatoes");
     expect(can).toHaveLength(1);
-    expect(can[0]).toMatchObject({ amount: 800, unit: "g", packs: 2, leftover: null, meals: ["Wed: Bolognese", "Thu: Chili"] });
+    expect(can[0]).toMatchObject({ amount: 800, unit: "g", packs: 2, leftover: null, meals: ["Wed · Dinner · Bolognese", "Thu · Dinner · Chili"] });
   });
 
   test("small amounts on two days share a pack instead of buying two", () => {
@@ -249,7 +249,7 @@ describe("several days combine into one list", () => {
   test("three days in a row add up and round up once", () => {
     const meal = recipe("Pasta night", 4, [[300, "g", pasta]]);
     const list = [day("2026-11-24", meal, { people: 4 }), day("2026-11-25", meal, { people: 4 }), day("2026-11-26", meal, { people: 4 })];
-    expect(line(list, "Pasta")).toMatchObject({ amount: 900, packs: 2, meals: ["Tue: Pasta night", "Wed: Pasta night", "Thu: Pasta night"] });
+    expect(line(list, "Pasta")).toMatchObject({ amount: 900, packs: 2, meals: ["Tue · Dinner · Pasta night", "Wed · Dinner · Pasta night", "Thu · Dinner · Pasta night"] });
   });
 
   test("a dinner, a side and a child meal on different days all land on one line", () => {
@@ -287,4 +287,81 @@ describe("piece weights", () => {
     const list = lines([day("2026-11-25", recipe("Salad", 4, [[3, "pcs", plain], [100, "g", plain]]), { people: 4 })]);
     expect(list.filter((one) => one.ingredient.name === "Tomato")).toHaveLength(2);
   });
+});
+
+describe("one pack less when it is only a little short", () => {
+  const bag = ingredient("Flour", "Dry goods", { packAmount: 1, packUnit: "kg" });
+  const eggs = ingredient("Eggs", "Dairy", { packAmount: 10, packUnit: "pcs" });
+  const odd = ingredient("Oats", "Dry goods", { packAmount: 9, packUnit: "g" });
+  const need = (amount: number, unit: Unit, what: ShoppingIngredient) => line([day("2026-03-02", recipe("A", 2, [[amount, unit, what]]))], what.name);
+
+  test.each([
+    ["1050 g, 1 kg bags: 1 bag, 50 g short", 1050, "g", bag, { packs: 1, short: "50 g flour short", leftover: null, spare: null }],
+    ["1200 g, 1 kg bags: 2 bags, 800 g left", 1200, "g", bag, { packs: 2, short: null, leftover: "800 g flour left", spare: { amount: 800, unit: "g" } }],
+    ["42 eggs, 10-packs: 4 packs, 2 eggs short", 42, "pcs", eggs, { packs: 4, short: "2 eggs short", leftover: null, spare: null }],
+    ["45 eggs, 10-packs: 5 packs, 5 left", 45, "pcs", eggs, { packs: 5, short: null, leftover: "5 eggs left" }],
+    ["10 g, 9 g packs: 1 g short is 10%, so 2 packs", 10, "g", odd, { packs: 2, short: null, leftover: "8 g oats left" }],
+    ["2 kg, 1 kg bags: an exact fit", 2000, "g", bag, { packs: 2, short: null, leftover: null, spare: null }],
+    ["960 g, 1 kg bags: 1 bag, never 0", 960, "g", bag, { packs: 1, short: null, leftover: "25 g flour left" }],
+  ] as const)("%s", (_, amount, unit, what, expected) => {
+    expect(need(amount, unit, what)).toMatchObject(expected);
+  });
+
+  test("says it in Danish too", () => {
+    const list = buildShoppingList([day("2026-03-02", recipe("A", 2, [[42, "pcs", ingredient("Æg", "Dairy", { packAmount: 10, packUnit: "pcs" })]]))], "da");
+    expect(list[0]!.lines[0]).toMatchObject({ packs: 4, short: "mangler 2 æg" });
+  });
+});
+
+describe("where a line comes from", () => {
+  const soup = recipe("Chili", 2, [[200, "g", carrot]]);
+  const rye = recipe("Sildemad med æg", 1, [[30, "g", carrot]]);
+  const mash = recipe("Carrot mash", 1, [[50, "g", carrot]]);
+  const plan = [
+    day("2026-03-03", null, { mealItems: [{ recipe: rye, portions: 1, meal: "lunch" }] }),
+    day("2026-03-02", soup, {
+      leftovers: [{ meal: "lunch", portions: 2 }],
+      childMeals: [{ childName: "Runi Lee", recipe: mash, meal: "lunch" }],
+      usualBreakfast: [
+        { amount: 20, unit: "g", ingredient: carrot, who: "Peyton" },
+        { amount: 20, unit: "g", ingredient: carrot, who: "Ronja" },
+        { amount: 1, unit: "pcs", ingredient: onion, who: "Ronja" },
+      ],
+    }),
+  ];
+
+  test("each source says day, meal and dish, sorted by day then breakfast, lunch, dinner", () => {
+    expect(line(plan, "Carrots").meals).toEqual([
+      "Mon · Breakfast · Usual (Peyton, Ronja)",
+      "Mon · Lunch · Carrot mash for Runi Lee",
+      "Mon · Dinner · Chili (+2 for Tuesday's lunch)",
+      "Tue · Lunch · Sildemad med æg",
+    ]);
+    expect(line(plan, "Onion").meals).toEqual(["Mon · Breakfast · Usual (Ronja)"]);
+  });
+
+  test("dinner, sides, lunch, leftovers, usuals and child meals all merge into one line", () => {
+    const carrots = lines(plan).filter((one) => one.ingredient.name === "Carrots");
+    expect(carrots).toHaveLength(1);
+    // 100 g for each of 2 people and 2 leftover portions, 30 g rye, 50 g mash, 2 x 20 g usual: 520 g, rounded up to 525 g.
+    expect(carrots[0]!.amount).toBe(525);
+  });
+
+  test("in Danish", () => {
+    const [section] = buildShoppingList(plan, "da");
+    expect(section!.lines.find((one) => one.ingredient.name === "Carrots")!.meals).toEqual([
+      "man. · Morgenmad · Fast (Peyton, Ronja)",
+      "man. · Frokost · Carrot mash til Runi Lee",
+      "man. · Aftensmad · Chili (+2 til frokost tirsdag)",
+      "tirs. · Frokost · Sildemad med æg",
+    ]);
+  });
+});
+
+test("counted items read as plurals in English", () => {
+  const egg = ingredient("Egg", "Dairy", { packAmount: 10, packUnit: "pcs" });
+  expect(line([day("2026-03-02", recipe("A", 2, [[8, "pcs", egg]]))], "Egg")).toMatchObject({ leftover: "2 eggs left" });
+  expect(line([day("2026-03-02", recipe("A", 2, [[9, "pcs", egg]]))], "Egg")).toMatchObject({ leftover: "1 egg left" });
+  const counted = (name: string) => line([day("2026-03-02", recipe("A", 2, [[8, "pcs", ingredient(name, "Vegetables", { packAmount: 10, packUnit: "pcs" })]]))], name).leftover;
+  expect(["Tomato", "Avocado", "Cherry", "Peach", "Radishes"].map(counted)).toEqual(["2 tomatoes left", "2 avocados left", "2 cherries left", "2 peaches left", "2 radishes left"]);
 });

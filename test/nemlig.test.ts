@@ -19,8 +19,9 @@ const item = (ingredientOf: ShoppingIngredient, more: Partial<ShoppingItem> = {}
   packs: null,
   leftover: null,
   spare: null,
+  short: null,
   needsPackSize: false,
-  meals: ["Mon: Soup"],
+  meals: ["Mon · Dinner · Soup"],
   ticked: false,
   ...more,
 });

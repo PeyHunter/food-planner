@@ -413,6 +413,11 @@ export const danish: Record<string, string> = {
   "That swap no longer fits the week. Have another look.": "Det bytte passer ikke længere til ugen. Kig igen.",
   "Keep the note short.": "Hold noten kort.",
   "{amount} left": "{amount} til overs",
+  "{amount} short": "mangler {amount}",
+  "From 1 meal": "Fra 1 måltid",
+  "From {n} meals": "Fra {n} måltider",
+  "Where {name} comes from": "Hvor {name} kommer fra",
+  "+{n} for {day}'s {meal}": "+{n} til {meal} {day}",
   "{title} for {name}": "{title} til {name}",
   "A dinner can have at most 4 extra dishes.": "En aftensmad kan højst have 4 ekstra retter.",
   // Recipes: photo viewer, book, list and form

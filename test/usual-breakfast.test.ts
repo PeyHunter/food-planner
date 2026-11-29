@@ -113,7 +113,7 @@ async function withUsuals() {
   await addUsualBreakfastsOnce(it.app.database, it.kitchenId, homeUsuals);
   const shopping = async () => {
     const list = (await (await it.call(`/api/shopping/${monday}?days=${days.join(",")}`)).json()) as ShoppingView;
-    return Object.fromEntries(list.sections.flatMap((section) => section.lines).map((line) => [line.ingredient.name, { amount: line.amount, unit: line.unit, meals: line.meals }]));
+    return Object.fromEntries(list.sections.flatMap((section) => section.lines).map((line) => [line.ingredient.name, { amount: line.amount, unit: line.unit, meals: line.meals, packs: line.packs, short: line.short }]));
   };
   const week = async () => (await (await it.call(`/api/plan/weeks/${monday}`)).json()) as WeekView;
   return { ...it, shopping, week };
@@ -129,8 +129,8 @@ test("with breakfast on, every day adds everyone's usual: 7 days of 3 eggs for t
   const { call, shopping, week } = await withUsuals();
   await call("/api/kitchen/meals", "PUT", { breakfast: true });
   const list = await shopping();
-  expect(list.Egg).toEqual({ amount: 42, unit: "pcs", meals: ["Mon: Breakfast", "Tue: Breakfast", "Wed: Breakfast", "Thu: Breakfast", "Fri: Breakfast", "Sat: Breakfast", "Sun: Breakfast"] });
-  expect(list["Greek yogurt"]).toMatchObject({ amount: 1.05, unit: "kg" });
+  expect(list.Egg).toEqual({ amount: 42, unit: "pcs", meals: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => `${day} · Breakfast · Usual (Peyton, Ronja)`), packs: 4, short: "2 eggs short" });
+  expect(list["Greek yogurt"]).toMatchObject({ meals: expect.arrayContaining(["Mon · Breakfast · Usual (Peyton)"]), amount: 1.05, unit: "kg" });
   expect(list["Vegan yogurt"]).toMatchObject({ amount: 1.05, unit: "kg" });
   expect((await week()).days.map((day) => day.breakfast!.usual)).toEqual([2, 2, 2, 2, 2, 2, 2]);
 });
@@ -146,8 +146,8 @@ test("a breakfast dish on a day replaces the usuals, a skipped day adds nothing,
 
   const list = await shopping();
   expect(list.Egg).toMatchObject({ amount: 30 });
-  expect(list.Egg!.meals).not.toContain("Mon: Breakfast");
-  expect(list.Oats).toEqual({ amount: 125, unit: "g", meals: ["Mon: Porridge"] });
+  expect(list.Egg!.meals.filter((meal) => meal.startsWith("Mon"))).toEqual([]);
+  expect(list.Oats).toMatchObject({ amount: 125, unit: "g", meals: ["Mon · Breakfast · Porridge"] });
   const [mon, tue, wed] = (await week()).days.map((day) => day.breakfast!);
   expect(mon!.items.map((item) => item.recipe.title)).toEqual(["Porridge"]);
   expect(tue!.away).toEqual({ kind: "skip", note: "" });

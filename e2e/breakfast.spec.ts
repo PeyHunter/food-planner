@@ -60,7 +60,7 @@ test("turn breakfast on, add to Peyton's usual breakfast, skip a day on the Week
     await expect(wednesday.getByRole("button", { name: "Breakfast on Wednesday: Skipped" })).toBeVisible();
     const skipped = await bananas();
     expect(skipped?.amount).toBe(6);
-    expect(skipped?.meals).not.toContain("Wed: Breakfast");
+    expect(skipped?.meals.filter((meal) => meal.startsWith("Wed · Breakfast"))).toEqual([]);
 
     await wednesday.getByRole("button", { name: /^Breakfast on Wednesday/ }).click();
     sheet = page.getByRole("dialog", { name: "Breakfast on Wednesday" });

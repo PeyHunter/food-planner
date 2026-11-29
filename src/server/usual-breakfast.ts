@@ -14,7 +14,8 @@ export const usualBreakfastSeed = "usual-breakfast-2026-11";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const capitalise = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
-export type UsualRow = { userId: string | null; childId: string | null; position: number; amount: number; unit: Unit; ingredient: ShoppingIngredient };
+/** `name` is whose usual it is, as the profile shows it: "Peyton", "Runi Lee". */
+export type UsualRow = { userId: string | null; childId: string | null; position: number; amount: number; unit: Unit; ingredient: ShoppingIngredient; name: string };
 
 /** Every usual breakfast item in the kitchen, for logins still in it and its children, in list order. */
 export async function usualRows({ db }: Database, kitchenId: string): Promise<UsualRow[]> {
@@ -25,6 +26,9 @@ export async function usualRows({ db }: Database, kitchenId: string): Promise<Us
       position: usualBreakfasts.position,
       amount: usualBreakfasts.amount,
       unit: usualBreakfasts.unit,
+      username: users.username,
+      displayName: users.displayName,
+      childName: children.name,
       ingredient: {
         id: ingredients.id,
         name: ingredients.name,
@@ -37,6 +41,8 @@ export async function usualRows({ db }: Database, kitchenId: string): Promise<Us
     })
     .from(usualBreakfasts)
     .innerJoin(ingredients, eq(ingredients.id, usualBreakfasts.ingredientId))
+    .leftJoin(users, eq(users.id, usualBreakfasts.userId))
+    .leftJoin(children, eq(children.id, usualBreakfasts.childId))
     .where(
       and(
         eq(usualBreakfasts.kitchenId, kitchenId),
@@ -47,8 +53,9 @@ export async function usualRows({ db }: Database, kitchenId: string): Promise<Us
       ),
     )
     .orderBy(asc(usualBreakfasts.position));
-  return rows.map((row) => ({
+  return rows.map(({ username, displayName, childName, ...row }) => ({
     ...row,
+    name: childName ?? displayName ?? capitalise(username ?? ""),
     unit: row.unit as Unit,
     ingredient: { ...row.ingredient, shopSection: row.ingredient.shopSection as ShopSection, packUnit: row.ingredient.packUnit as Unit | null },
   }));

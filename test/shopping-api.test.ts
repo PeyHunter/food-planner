@@ -68,7 +68,7 @@ test("builds from the planned days, people, Runi's mash and her own recipe", asy
   const shopping = await list();
   // Soup: 800 g for 4, eaten by 3.5 = 700 g. Mash: 200 g for 2, one serving for Runi = 100 g.
   expect(shopping.sections).toHaveLength(1);
-  expect(shopping.sections[0]!.lines[0]).toMatchObject({ amount: 800, unit: "g", ticked: false, meals: ["Mon: Carrot soup", "Tue: Carrot mash for Runi Lee"] });
+  expect(shopping.sections[0]!.lines[0]).toMatchObject({ amount: 800, unit: "g", ticked: false, meals: ["Mon · Dinner · Carrot soup", "Tue · Dinner · Carrot mash for Runi Lee"] });
   expect(names(shopping)).not.toContain("Salt");
 
   const tuesdayOnly = await list("?days=2026-03-03");
@@ -187,7 +187,7 @@ test("one thing under a Danish and an English name is one line: løg on Wednesda
   const shopping = await list();
   const onions = shopping.sections.flatMap((section) => section.lines).filter((one) => /løg|onion/i.test(one.ingredient.name));
   expect(onions).toHaveLength(1);
-  expect(onions[0]!.meals).toEqual(["Wed: Frikadeller", "Thu: Chili"]);
+  expect(onions[0]!.meals).toEqual(["Wed · Dinner · Frikadeller", "Thu · Dinner · Chili"]);
   // The key is the first name's, so a tick stays put when only Thursday is picked.
   const thursdayOnly = await list("?days=2026-03-05");
   expect(thursdayOnly.sections.flatMap((section) => section.lines).find((one) => /løg|onion/i.test(one.ingredient.name))!.key).toBe(onions[0]!.key);
