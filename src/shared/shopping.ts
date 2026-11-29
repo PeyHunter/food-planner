@@ -127,8 +127,13 @@ function tidy(amount: number, unit: Unit): { amount: number; unit: Unit } {
   return inSmall >= 1000 ? { amount: Number((inSmall / 1000).toFixed(3)), unit: big } : { amount: Number(inSmall.toFixed(1)), unit: small };
 }
 
+/** "2 eggs", "3 tomatoes". Danish names are kept as written. */
+const plural = (name: string, amount: number, language: Language) => {
+  if (language !== "en" || amount <= 1 || /s$/i.test(name)) return name;
+  return /(o|ch|sh|x)$/i.test(name) ? `${name}es` : `${name}s`;
+};
 const show = (amount: number, unit: Unit, name: string, language: Language) =>
-  unit === "pcs" ? `${formatAmount(amount)} ${name}` : `${formatAmount(amount, unit)} ${translate(language, unit)} ${name}`;
+  unit === "pcs" ? `${formatAmount(amount)} ${plural(name, amount, language)}` : `${formatAmount(amount, unit)} ${translate(language, unit)} ${name}`;
 
 type Part = { amount: number; unit: Unit };
 /** A source label with its place in the day: date, then breakfast, lunch, dinner. */

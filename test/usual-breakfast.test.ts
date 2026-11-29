@@ -129,7 +129,7 @@ test("with breakfast on, every day adds everyone's usual: 7 days of 3 eggs for t
   const { call, shopping, week } = await withUsuals();
   await call("/api/kitchen/meals", "PUT", { breakfast: true });
   const list = await shopping();
-  expect(list.Egg).toEqual({ amount: 42, unit: "pcs", meals: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => `${day} · Breakfast · Usual (Peyton, Ronja)`), packs: 4, short: "2 egg short" });
+  expect(list.Egg).toEqual({ amount: 42, unit: "pcs", meals: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => `${day} · Breakfast · Usual (Peyton, Ronja)`), packs: 4, short: "2 eggs short" });
   expect(list["Greek yogurt"]).toMatchObject({ meals: expect.arrayContaining(["Mon · Breakfast · Usual (Peyton)"]), amount: 1.05, unit: "kg" });
   expect(list["Vegan yogurt"]).toMatchObject({ amount: 1.05, unit: "kg" });
   expect((await week()).days.map((day) => day.breakfast!.usual)).toEqual([2, 2, 2, 2, 2, 2, 2]);

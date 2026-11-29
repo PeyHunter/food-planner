@@ -357,3 +357,9 @@ describe("where a line comes from", () => {
     ]);
   });
 });
+
+test("counted items read as plurals in English", () => {
+  const egg = ingredient("Egg", "Dairy", { packAmount: 10, packUnit: "pcs" });
+  expect(line([day("2026-03-02", recipe("A", 2, [[8, "pcs", egg]]))], "Egg")).toMatchObject({ leftover: "2 eggs left" });
+  expect(line([day("2026-03-02", recipe("A", 2, [[9, "pcs", egg]]))], "Egg")).toMatchObject({ leftover: "1 egg left" });
+});
