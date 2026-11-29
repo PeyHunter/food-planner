@@ -111,10 +111,10 @@ const longDayFormats: Record<Language, Intl.DateTimeFormat> = {
   en: new Intl.DateTimeFormat(localeOf("en"), { weekday: "long", timeZone: "UTC" }),
   da: new Intl.DateTimeFormat(localeOf("da"), { weekday: "long", timeZone: "UTC" }),
 };
-const shortDay = (date: string, language: Language) => {
-  const key = `${language}:${date}`;
+const shortDay = (date: string, language: Language, formats = shortDayFormats) => {
+  const key = `${formats === shortDayFormats ? "short" : "long"}:${language}:${date}`;
   let label = shortDays.get(key);
-  if (label === undefined) shortDays.set(key, (label = shortDayFormats[language].format(new Date(`${date}T00:00:00Z`))));
+  if (label === undefined) shortDays.set(key, (label = formats[language].format(new Date(`${date}T00:00:00Z`))));
   return label;
 };
 
@@ -200,9 +200,8 @@ export function buildShoppingList(days: ShoppingDay[], language: Language = "en"
     });
     const eaters = day.people + day.sameAsDinner * sameAsDinnerPortion;
     const leftovers = (day.leftovers ?? []).filter((leftover) => leftover.portions > 0);
-    const tomorrow = longDayFormats[language].format(new Date(`${addDays(day.date, 1)}T00:00:00Z`));
     const extra = leftovers.map((leftover) =>
-      translate(language, "+{n} for {day}'s {meal}", { n: formatAmount(leftover.portions), day: tomorrow, meal: translate(language, mealName[leftover.meal]).toLowerCase() }),
+      translate(language, "+{n} for {day}'s {meal}", { n: formatAmount(leftover.portions), day: shortDay(addDays(day.date, 1), language, longDayFormats), meal: translate(language, mealName[leftover.meal]).toLowerCase() }),
     );
     const extraPortions = leftovers.reduce((sum, leftover) => sum + leftover.portions, 0);
     if (day.dinner) add(day.dinner, eaters + extraPortions, source("dinner", extra.length ? `${day.dinner.title} (${extra.join(", ")})` : day.dinner.title));
