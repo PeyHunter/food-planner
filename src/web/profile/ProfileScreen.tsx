@@ -3,6 +3,7 @@ import type { KitchenMeals, Language, Profile, ProfileChange } from "../../share
 import { t, switchLanguage } from "../i18n.ts";
 import { getMeals, getProfile, saveMeals, saveProfile } from "./api.ts";
 import { NemligSettings } from "./NemligSettings.tsx";
+import { UsualBreakfasts } from "./UsualBreakfasts.tsx";
 import { SecuritySettings } from "../security/SecuritySettings.tsx";
 import "./profile.css";
 
@@ -87,6 +88,7 @@ export function ProfileScreen({ onBack, onLogOut }: { onBack: () => void; onLogO
                 <span>{t("Plan breakfast")}</span>
               </label>
               <p className="hint">{t("Dinner is always on. Lunch and breakfast show under each dinner on the Week, and go on the shopping list.")}</p>
+              {meals.breakfast && <UsualBreakfasts />}
             </section>
           )}
 

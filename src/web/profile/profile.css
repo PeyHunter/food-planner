@@ -14,3 +14,12 @@
 .profile .segmented span{display:grid;place-items:center;min-block-size:3rem;padding-inline:.75rem;font-weight:800}
 .profile .segmented input:checked+span{background:var(--ink);color:var(--paper)}
 .profile .segmented input:focus-visible+span{outline:var(--line-bold) solid var(--tomato);outline-offset:-5px}
+/* Usual breakfast: one small list per person, ingredient, amount and unit on a line. */
+.profile .usual-breakfasts{display:grid;gap:.75rem;border-block-start:var(--line) dashed var(--ink);padding-block-start:.75rem}
+.profile .usual-breakfasts h4,.profile .usual-person h5{margin:0}
+.profile .usual-person{display:grid;gap:.5rem}
+.profile .usual-items{display:grid;gap:.4rem;margin:0;padding:0;list-style:none}
+.profile .usual-items li{display:grid;grid-template-columns:minmax(0,1fr) 4.5rem 4.5rem 2.5rem;gap:.4rem;align-items:center}
+.profile .usual-items input,.profile .usual-items select{min-inline-size:0;min-block-size:2.75rem}
+.profile .usual-items .remove{min-block-size:2.75rem;border:0;background:none;font-weight:800;cursor:pointer}
+.profile .usual-actions{display:flex;flex-wrap:wrap;gap:.5rem}
