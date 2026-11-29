@@ -21,11 +21,23 @@ test("Runi's own freezer holds her food, and a week meal can come from it", asyn
 
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("button", { name: /^(Runi Lee|Kids)$/ }).click();
+  // The Kids tab keeps a short summary; her freezer itself is on the Freezer screen.
+  await page.getByRole("region", { name: "Runi Lee's freezer" }).getByRole("link", { name: "Open Runi Lee's freezer" }).click();
+  await expect(page).toHaveURL(/#\/recipes\/freezer\?child=/);
+  const whose = page.getByRole("group", { name: "Whose freezer?" });
+  await expect(whose.getByRole("button", { name: /Runi Lee/ })).toHaveAttribute("aria-pressed", "true");
   const freezer = page.getByRole("region", { name: "Runi Lee's freezer" });
   await expect(freezer).toBeVisible();
   const choice = freezer.getByRole("listitem").filter({ hasText: title });
   await choice.getByRole("button", { name: "Put one portion in" }).click();
   await expect(freezer.getByRole("listitem").filter({ hasText: title })).toContainText("1 portion");
+
+  // The switch goes back to the kitchen's freezer and over to Runi Lee's again.
+  await whose.getByRole("button", { name: "Kitchen" }).click();
+  await expect(whose.getByRole("button", { name: "Kitchen" })).toHaveAttribute("aria-pressed", "true");
+  await expect(freezer).toBeHidden();
+  await whose.getByRole("button", { name: /Runi Lee/ }).click();
+  await expect(freezer.getByRole("group", { name: `Portions of ${title}` })).toContainText("1 portion");
 
   const monday = addDays(mondayOf(today()), 7 * 300);
   await page.goto(`/#/week?monday=${monday}`);
