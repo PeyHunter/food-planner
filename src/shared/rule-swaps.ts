@@ -1,10 +1,10 @@
-import { checkRules, countFor, mealOf, type Dish, type PlanDay, type Rule, type RuleStatus } from "./rules.ts";
+import { checkRules, countFor, mealOf, servesDinner, type Dish, type PlanDay, type Rule, type RuleStatus } from "./rules.ts";
 import { localeOf, translate } from "./i18n.ts";
 import type { Language } from "./profile.ts";
 import { weekdayName } from "./week.ts";
 
 /** `babyOnly`: the recipe's age range ends before `adultFoodFromMonths`, so it is never offered to adults. */
-export type SwapRecipe = Dish & { lastMadeOn: string | null; forChildren: boolean; babyOnly: boolean };
+export type SwapRecipe = Dish & { lastMadeOn: string | null; meals: readonly string[]; forChildren: boolean; babyOnly: boolean };
 
 export const adultFoodFromMonths = 18;
 export const isBabyOnly = (ageToMonths: number | null) => ageToMonths !== null && ageToMonths < adultFoodFromMonths;
@@ -39,7 +39,7 @@ export type SwapInput = {
 export function suggestSwaps({ rules, days, recipes, childNames, today, language = "en" }: SwapInput): Suggestion[] {
   const before = checkRules(rules, days);
   const metBefore = before.filter((status) => status.met);
-  const ordered = [...recipes].sort(
+  const ordered = recipes.filter(servesDinner).sort(
     (a, b) => (a.lastMadeOn ?? "").localeCompare(b.lastMadeOn ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
   );
   const suggestions: Suggestion[] = [];

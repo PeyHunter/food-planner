@@ -22,6 +22,7 @@ const onions = item("Onions", 500);
 
 let next = 0;
 const dish = (title: string, lines: [ShoppingIngredient, number][] = [], extra: Partial<PlannerRecipe> = {}): PlannerRecipe => ({
+  meals: ["dinner"],
   id: `r${++next}`,
   title,
   feeds: 2,

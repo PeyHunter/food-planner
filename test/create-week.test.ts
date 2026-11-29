@@ -9,6 +9,7 @@ const runi = { id: "runi", name: "Runi Lee", ageMonths: 10 };
 
 let next = 0;
 const dish = (title: string, types: string[] = [], extra: Partial<PlannerRecipe> = {}): PlannerRecipe => ({
+  meals: ["dinner"],
   id: `r${++next}`,
   title,
   feeds: 4,
@@ -209,4 +210,10 @@ test("plans a week from 200 recipes within 100 ms", () => {
   const median = times.sort((a, b) => a - b)[3]!;
   console.log(`createWeek: median ${median.toFixed(1)} ms over 7 runs`);
   expect(median).toBeLessThanOrEqual(100);
+});
+
+test("Create week never plans a lunch-only recipe as a dinner", () => {
+  const madder = dish("Æggemad", ["Vegetarian"], { meals: ["lunch"] });
+  const result = createWeek(input({ recipes: [madder] }));
+  expect(result.fills.filter((fill) => fill.childId === null)).toEqual([]);
 });

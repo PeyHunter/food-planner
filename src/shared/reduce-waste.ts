@@ -1,6 +1,6 @@
 import { forChildren, toShoppingDays, type CreateWeekInput, type PlannerDay, type PlannerRecipe } from "./create-week.ts";
 import { isBabyOnly } from "./rule-swaps.ts";
-import { checkRules } from "./rules.ts";
+import { checkRules, servesDinner } from "./rules.ts";
 import { buildShoppingList, type ShoppingLine } from "./shopping.ts";
 import { convert } from "./units.ts";
 import { localeOf, translate } from "./i18n.ts";
@@ -52,7 +52,7 @@ export function reduceWaste(input: CreateWeekInput): ReduceWaste {
   }
   const weekRecipes = [...inWeek].flatMap((id) => byId.get(id) ?? []);
   const candidates = recipes
-    .filter((recipe) => !inWeek.has(recipe.id) && !forChildren(recipe) && !isBabyOnly(recipe.ageToMonths))
+    .filter((recipe) => servesDinner(recipe) && !inWeek.has(recipe.id) && !forChildren(recipe) && !isBabyOnly(recipe.ageToMonths))
     .filter((recipe) => recipe.lines.some((line) => spareIngredients.has(line.ingredient.id)))
     .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const slots = days
