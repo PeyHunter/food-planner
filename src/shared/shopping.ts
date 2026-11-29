@@ -32,6 +32,8 @@ export type ShoppingDay = {
   leftoverPortions?: number;
   /** The day's lunch and breakfast dishes, each for its own number of portions. */
   mealItems?: { recipe: ShoppingRecipe; portions: number }[];
+  /** Everyone's usual breakfast items that day, each amount for one person. */
+  usualBreakfast?: ShoppingRecipe["lines"];
 };
 
 export type ShoppingLine = {
@@ -174,6 +176,7 @@ export function buildShoppingList(days: ShoppingDay[], language: Language = "en"
     if (day.dinner) add(day.dinner, eaters + (day.leftoverPortions ?? 0), `${label}: ${day.dinner.title}`);
     for (const side of day.sides ?? []) add(side, eaters, `${label}: ${side.title}`);
     for (const item of day.mealItems ?? []) add(item.recipe, item.portions, `${label}: ${item.recipe.title}`);
+    if (day.usualBreakfast?.length) add({ title: "", feeds: 1, lines: day.usualBreakfast }, 1, `${label}: ${translate(language, "Breakfast")}`);
     for (const meal of day.childMeals) add(meal.recipe, childPortion, `${label}: ${translate(language, "{title} for {name}", { title: meal.recipe.title, name: meal.childName })}`);
   }
 

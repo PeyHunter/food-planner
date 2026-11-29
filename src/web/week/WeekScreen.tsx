@@ -436,6 +436,28 @@ function MealSheet({ date, meal, view, onClose, onOther, onChange, onDone }: Mea
 
   return (
     <Sheet title={t(meal === "lunch" ? "Lunch on {day}" : "Breakfast on {day}", { day: weekday })} tall onClose={onClose}>
+      {meal === "breakfast" && (
+        <section className="usual-pick" aria-label={t("Usual breakfast")}>
+          <div className="sheet-actions">
+            <button type="button" className="btn small white" aria-pressed={hasNothing(plan)} onClick={() => onDone(() => clearMeal(date, meal))}>
+              {t("Usual")}
+            </button>
+            <button
+              type="button"
+              className="btn small white"
+              aria-pressed={plan.away?.kind === "skip"}
+              onClick={() => onDone(() => setMeal(date, meal, { away: { kind: "skip", note: "" } }))}
+            >
+              {t("Skip this day")}
+            </button>
+          </div>
+          <p className="hint">
+            {plan.usual
+              ? t("Usual: everyone has their usual breakfast, set on your profile. A dish below replaces it for this day.")
+              : t("No one has a usual breakfast yet. Set one on your profile.")}
+          </p>
+        </section>
+      )}
       <section className="leftover-pick" aria-label={t("Leftovers")}>
         <h3>{t("Leftovers")}</h3>
         {plan.lastNight ? (
@@ -706,11 +728,16 @@ type DayCardProps = {
 
 const mealLabel: Record<SmallMealName, string> = { lunch: "Lunch", breakfast: "Breakfast" };
 
+/** Nothing of its own: no dishes, leftovers, freezer portion, away or skip. A breakfast like that is everyone's usual. */
+const hasNothing = (meal: SmallMeal) => !meal.items.length && meal.leftoverPortions === null && !meal.recipe && !meal.away;
+
 function smallMealText(meal: SmallMeal) {
   if (meal.leftoverPortions !== null) return meal.lastNight ? t("Leftovers: {title}", { title: meal.lastNight.title }) : t("Leftovers");
   if (meal.recipe) return meal.recipe.title;
+  if (meal.away?.kind === "skip") return t("Skipped");
   if (meal.away) return meal.away.note || t(awayLabel[meal.away.kind]);
   if (meal.items.length) return meal.items.map((item) => item.recipe.title).join(", ");
+  if (meal.usual) return t("Usual ({n})", { n: meal.usual });
   return t("Nothing yet");
 }
 
@@ -802,7 +829,7 @@ function DayCard({ day, index, people, kids, onPick, onPeople, onAddSide, onRemo
               </button>
             );
           const count = mealPeople(name);
-          const empty = !meal.items.length && meal.leftoverPortions === null && !meal.recipe && !meal.away;
+          const empty = hasNothing(meal) && !meal.usual;
           return (
             <div key={name} className={`meal-line${empty ? " nothing" : ""}`}>
               <button type="button" className="meal-open" aria-label={`${label} on ${weekday}: ${smallMealText(meal)}`} onClick={() => onMeal(name)}>

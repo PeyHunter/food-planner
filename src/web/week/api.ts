@@ -1,6 +1,6 @@
 import type { ReduceWaste } from "../../shared/reduce-waste.ts";
 import type { RuleOp } from "../../shared/rules.ts";
-import type { Away, ChildDayKind, CreatedWeek, SmallMealName, WeekView } from "../../shared/week.ts";
+import type { Away, ChildDayKind, CreatedWeek, MealAwayKind, SmallMealName, WeekView } from "../../shared/week.ts";
 import { call, json, today } from "../recipes/api.ts";
 
 export type RuleInput = { childId: string | null; op: RuleOp; n: number; what: string };
@@ -23,7 +23,7 @@ export const undoCreateWeek = (monday: string, fills: CreatedWeek["fills"]) => c
 export const reduceWaste = (monday: string) => call<ReduceWaste>(`/api/plan/weeks/${monday}/reduce-waste`, json("POST", { today: today() }));
 
 const mealPath = (date: string, meal: SmallMealName) => `/api/plan/days/${date}/meals/${meal}`;
-export const setMeal = (date: string, meal: SmallMealName, change: { people?: number; leftoverPortions?: number | null; freezerRecipeId?: string | null }) =>
+export const setMeal = (date: string, meal: SmallMealName, change: { people?: number; leftoverPortions?: number | null; freezerRecipeId?: string | null; away?: { kind: MealAwayKind; note: string } | null }) =>
   call<void>(mealPath(date, meal), json("PUT", change));
 export const clearMeal = (date: string, meal: SmallMealName) => call<void>(mealPath(date, meal), { method: "DELETE" });
 export const addMealItem = (date: string, meal: SmallMealName, recipeId: string, portions: number | null) => call<void>(`${mealPath(date, meal)}/items`, json("POST", { recipeId, portions }));
