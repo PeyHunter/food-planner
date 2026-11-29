@@ -1,0 +1,17 @@
+/* A child's freezer (Sticker pop, sky for frozen). Lives on the Freezer screen. */
+.kid-freezer{display:grid;gap:.8rem}
+.kid-freezer h2{font-size:var(--step-1)}
+.kid-freezer .kid-freezer-list,.kid-freezer .kid-freezer-choices{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.kid-freezer .kid-freezer-list>li,.kid-freezer .kid-freezer-choices>li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.6rem;padding:.6rem;border:var(--line) solid var(--ink);border-radius:1.2rem;background:var(--paper);box-shadow:var(--pop-sm)}
+.kid-freezer .kid-freezer-dish,.kid-freezer .kid-freezer-choices a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.6rem;color:var(--ink);text-decoration:none;min-inline-size:0}
+.kid-freezer .kid-freezer-dish img,.kid-freezer .kid-freezer-dish .plate,.kid-freezer .kid-freezer-choices img,.kid-freezer .kid-freezer-choices .plate{inline-size:3rem;block-size:3rem;border:var(--line-thin) solid var(--ink);border-radius:.8rem;object-fit:cover;background:var(--sky-soft)}
+.kid-freezer .kid-freezer-dish .plate,.kid-freezer .kid-freezer-choices .plate{background:repeating-linear-gradient(-45deg,var(--sky-soft) 0 .4rem,var(--paper) .4rem .8rem)}
+.kid-freezer .kid-freezer-dish strong,.kid-freezer .kid-freezer-choices a strong{line-height:1.2}
+.kid-freezer .kid-freezer-choices .btn{justify-self:start}
+.card.kid-freezer .stepper{display:inline-flex;align-items:center;gap:.35rem}
+.card.kid-freezer .stepper button{inline-size:2.75rem;block-size:2.75rem;padding:0;border:var(--line) solid var(--ink);border-radius:50%;background:var(--sun);box-shadow:var(--pop-sm);font-size:1.2rem;font-weight:800}
+.card.kid-freezer .stepper button:disabled{opacity:.35}
+.card.kid-freezer .stepper output{min-inline-size:4.5rem;text-align:center;font-weight:800}
+.kid-freezer .kid-freezer-add{display:grid;gap:.6rem;padding-block-start:.8rem;border-block-start:var(--line-thin) dashed var(--ink)}
+.kid-freezer .kid-freezer-add h3{font-size:.8rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+@media (max-width:22rem){.kid-freezer .kid-freezer-list>li{grid-template-columns:minmax(0,1fr)}}
