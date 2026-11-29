@@ -4,6 +4,7 @@ import type { ChildMeal, Dish, PlanDay, Rule } from "../src/shared/rules.ts";
 import { weekDates } from "../src/shared/week.ts";
 
 const recipe = (title: string, types: string[], extra: Partial<SwapRecipe> = {}): SwapRecipe => ({
+  meals: ["dinner"],
   id: title,
   title,
   types,

@@ -6,6 +6,9 @@ export type RuleOp = "at-least" | "at-most";
 export type Rule = { id: string; childId: string | null; op: RuleOp; n: number; what: string };
 export type RuleStatus = Rule & { count: number; met: boolean };
 
+/** A recipe Create week, Reduce waste and swaps may plan as a dinner: lunch-only madder stay out. */
+export const servesDinner = (recipe: { meals: readonly string[] }) => recipe.meals.includes("dinner");
+
 export type Dish = { id: string; title: string; types: readonly string[]; tags: readonly string[] };
 export type ChildMeal = { kind: "empty" } | { kind: "same-as-dinner" } | { kind: "recipe"; dish: Dish };
 /** away: the adults eat out, takeout or something else that day, so the dinner is not planned or swapped. */

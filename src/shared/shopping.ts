@@ -28,6 +28,10 @@ export type ShoppingDay = {
   /** More dishes for the same dinner, for the same people. */
   sides?: ShoppingRecipe[];
   childMeals: { childName: string; recipe: ShoppingRecipe }[];
+  /** Portions the dinner makes on top, for the next day's lunch or breakfast leftovers. */
+  leftoverPortions?: number;
+  /** The day's lunch and breakfast dishes, each for its own number of portions. */
+  mealItems?: { recipe: ShoppingRecipe; portions: number }[];
 };
 
 export type ShoppingLine = {
@@ -167,8 +171,9 @@ export function buildShoppingList(days: ShoppingDay[], language: Language = "en"
   for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
     const label = shortDay(day.date, language);
     const eaters = day.people + day.sameAsDinner * sameAsDinnerPortion;
-    if (day.dinner) add(day.dinner, eaters, `${label}: ${day.dinner.title}`);
+    if (day.dinner) add(day.dinner, eaters + (day.leftoverPortions ?? 0), `${label}: ${day.dinner.title}`);
     for (const side of day.sides ?? []) add(side, eaters, `${label}: ${side.title}`);
+    for (const item of day.mealItems ?? []) add(item.recipe, item.portions, `${label}: ${item.recipe.title}`);
     for (const meal of day.childMeals) add(meal.recipe, childPortion, `${label}: ${translate(language, "{title} for {name}", { title: meal.recipe.title, name: meal.childName })}`);
   }
 

@@ -15,6 +15,8 @@ export type Profile = {
 export const organicChoices = ["none", "produce", "all"] as const;
 export type Organic = (typeof organicChoices)[number];
 export const isOrganic = (value: unknown): value is Organic => (organicChoices as readonly unknown[]).includes(value);
+/** Which optional meals the kitchen's Week plans; dinner is always on. */
+export type KitchenMeals = { lunch: boolean; breakfast: boolean };
 export type ProfileChange = Partial<Pick<Profile, "language" | "kids">> & { nemlig?: Partial<Profile["nemlig"]> };
 
 /** nemlig.com's own search, so each item opens there. Organic adds "økologisk" to the search. */

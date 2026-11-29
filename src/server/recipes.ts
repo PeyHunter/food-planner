@@ -6,7 +6,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { isMeal, kidTags, mainTypes, meals as mealOrder, shopSections, sortCategories, type Cook, type Ingredient, type IngredientRow, type IngredientSettings, type Photo, type Recipe, type RecipeInput, type RecipeSummary, type ShareLink, type SharedRecipe, type ShopSection, sharePhotoMedia } from "../shared/recipes.ts";
+import { isMeal, kidTags, mainTypes, meals as mealOrder, shopSections, sortCategories, type Cook, type Ingredient, type IngredientRow, type IngredientSettings, type Meal, type Photo, type Recipe, type RecipeInput, type RecipeSummary, type ShareLink, type SharedRecipe, type ShopSection, sharePhotoMedia } from "../shared/recipes.ts";
 import { isUnit } from "../shared/units.ts";
 import { currentSession, type Session } from "./access.ts";
 import type { AppDependencies } from "./app.ts";
@@ -18,7 +18,8 @@ import { nameForms, sameIngredient } from "../shared/ingredient-names.ts";
 import { cooks, hiddenCategories, ingredients, kitchenMembers, kitchens, photos, recipeLines, recipes, recipeTags, recipeTypes, steps, users } from "./schema.ts";
 
 /** `checkedAt` is when the session was checked, so requireRecentAuth needs no clock of its own. */
-type Member = { userId: string; kitchenId: string; kids: boolean; language: Language; session: Session; checkedAt: Date };
+/** meals: what the Week plans, always with dinner. */
+type Member = { userId: string; kitchenId: string; kids: boolean; meals: Meal[]; language: Language; session: Session; checkedAt: Date };
 export type MemberEnv = { Variables: { member: Member } };
 type Env = MemberEnv;
 
@@ -47,13 +48,13 @@ export const kitchenMember = ({ database, now }: Pick<AppDependencies, "database
     if (!found) return c.json({ error: "Not logged in" }, 401);
     const { user, session } = found;
     const [row] = await database.db
-      .select({ kitchenId: kitchenMembers.kitchenId, kids: kitchens.kids })
+      .select({ kitchenId: kitchenMembers.kitchenId, kids: kitchens.kids, meals: kitchens.meals })
       .from(kitchenMembers)
       .innerJoin(kitchens, eq(kitchens.id, kitchenMembers.kitchenId))
       .where(eq(kitchenMembers.userId, user.id))
       .limit(1);
     if (!row) return c.json({ error: "You are not in a kitchen yet." }, 403);
-    c.set("member", { userId: user.id, kitchenId: row.kitchenId, kids: row.kids, language: isLanguage(user.language) ? user.language : "en", session, checkedAt: now() });
+    c.set("member", { userId: user.id, kitchenId: row.kitchenId, kids: row.kids, meals: row.meals.filter(isMeal), language: isLanguage(user.language) ? user.language : "en", session, checkedAt: now() });
     await next();
   });
 

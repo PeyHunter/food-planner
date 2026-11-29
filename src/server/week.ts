@@ -1,10 +1,11 @@
-import { and, asc, between, eq, gt, inArray, isNull, TransactionRollbackError } from "drizzle-orm";
-import { Hono } from "hono";
+import { and, asc, between, eq, gt, inArray, isNull, sql, TransactionRollbackError } from "drizzle-orm";
+import { Hono, type Context } from "hono";
 import { monthsOld } from "../shared/child-age.ts";
 import { translate } from "../shared/i18n.ts";
 import type { Language } from "../shared/profile.ts";
-import { createWeek, type CreateWeekInput } from "../shared/create-week.ts";
+import { createWeek, leftoverIngredients, type CreateWeekInput } from "../shared/create-week.ts";
 import { reduceWaste, type ReduceWaste } from "../shared/reduce-waste.ts";
+import { fillLunches } from "../shared/fill-lunch.ts";
 import { mainTypes, sortCategories, type Meal, type ShopSection } from "../shared/recipes.ts";
 import { isBabyOnly, suggestSwaps } from "../shared/rule-swaps.ts";
 import { checkRules, ruleOps, ruleSentence, type ChildMeal, type PlanDay, type Rule, type RuleOp } from "../shared/rules.ts";
@@ -18,10 +19,18 @@ import {
   maxSides,
   mondayOf,
   sameAsDinnerPortion,
+  smallMeals,
   weekDates,
+  addDays,
+  maxMealItems,
+  slicesPerPortion,
   type AwayKind,
   type Child,
   type ChildDayKind,
+  type ChildMealView,
+  type SmallMeal,
+  type SmallMealName,
+  type WeekDay,
   type CreatedWeek,
   type FreezerItem,
   type WeekView,
@@ -36,10 +45,12 @@ import { sameGroceryAs } from "./same-grocery.ts";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const childKinds: ChildDayKind[] = ["empty", "same-as-dinner", "recipe"];
-// Only dinner is planned so far; the tables are keyed by meal for lunch and breakfast later.
+// Rules, Create week and Reduce waste plan dinner only; lunch and breakfast have their own routes below.
 const dinnerMeal: Meal = "dinner";
 
 type Body = Record<string, unknown>;
+/** dishes: a dish is being added, so leftovers, the freezer and away make way. */
+type MealChange = { people?: number; leftoverPortions?: number | null; freezerRecipeId?: string | null; away?: { kind: AwayKind; note: string } | null; dishes?: true };
 type DinnerChange = { dinnerRecipeId?: string | null; people?: number; fromFreezer?: boolean; awayKind?: AwayKind | null; awayNote?: string };
 const readBody = async (request: { json(): Promise<unknown> }): Promise<Body> => {
   const body = await request.json().catch(() => undefined);
@@ -72,9 +83,10 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
   }
 
   /** The week's plan and everything the rules and the planner need, before it becomes a WeekView. */
-  async function loadPlan(kitchenId: string, monday: string) {
+  async function loadPlan(kitchenId: string, monday: string, mealsOn: readonly Meal[] = [dinnerMeal]) {
     const dates = weekDates(monday);
     const sunday = dates[6]!;
+    const small = smallMeals.filter((meal) => mealsOn.includes(meal));
     const [kids, recipeRows, dayRows, ruleRows, freezerRows, sideRows, categoryRows] = await Promise.all([
       db
         .select({ id: children.id, name: children.name, birthday: children.birthday, sameAsDinnerByDefault: children.sameAsDinnerByDefault })
@@ -88,7 +100,8 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
       db
         .select()
         .from(planMeals)
-        .where(and(eq(planMeals.kitchenId, kitchenId), eq(planMeals.meal, dinnerMeal), between(planMeals.date, monday, sunday))),
+        // From the Sunday before: Monday's lunch can be its leftovers.
+        .where(and(eq(planMeals.kitchenId, kitchenId), inArray(planMeals.meal, [dinnerMeal, ...small]), between(planMeals.date, addDays(monday, -1), sunday))),
       db
         .select({ id: rules.id, childId: rules.childId, op: rules.op, n: rules.n, what: rules.what, createdAt: rules.createdAt })
         .from(rules)
@@ -97,7 +110,7 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
       db
         .select()
         .from(planItems)
-        .where(and(eq(planItems.kitchenId, kitchenId), eq(planItems.meal, dinnerMeal), between(planItems.date, monday, sunday)))
+        .where(and(eq(planItems.kitchenId, kitchenId), inArray(planItems.meal, [dinnerMeal, ...small]), between(planItems.date, monday, sunday)))
         .orderBy(asc(planItems.date), asc(planItems.position)),
       db
         .select({ type: recipeTypes.type })
@@ -116,7 +129,7 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
                 childMeals.childId,
                 kids.map((kid) => kid.id),
               ),
-              eq(childMeals.meal, dinnerMeal),
+              inArray(childMeals.meal, [dinnerMeal, ...small]),
               between(childMeals.date, monday, sunday),
             ),
           )
@@ -143,15 +156,49 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
     const forChildren = new Set(recipeRows.filter((row) => row.ageFrom !== null || row.ageTo !== null).map((row) => row.id));
     const babyOnly = new Set(recipeRows.filter((row) => isBabyOnly(row.ageTo)).map((row) => row.id));
 
-    const days = dates.map((date) => {
-      const row = dayRows.find((day) => day.date === date);
+    const rowOf = (date: string, meal: Meal) => dayRows.find((day) => day.date === date && day.meal === meal);
+    const childMealOf = (childId: string, date: string, meal: SmallMealName): ChildMealView => {
+      const childRow = childRows.find((day) => day.childId === childId && day.date === date && day.meal === meal);
+      const recipe = (childRow?.recipeId && byId.get(childRow.recipeId)) || null;
+      const kind: ChildDayKind = childRow?.kind === "same-as-dinner" ? "same-as-dinner" : recipe ? "recipe" : "empty";
+      return { kind, recipe, fromFreezer: kind === "recipe" && childRow?.fromFreezer === true };
+    };
+    const smallMealOf = (date: string, meal: SmallMealName): SmallMeal => {
+      const row = rowOf(date, meal);
+      const before = rowOf(addDays(date, -1), dinnerMeal);
+      const recipe = (row?.fromFreezer && row.recipeId && byId.get(row.recipeId)) || null;
+      return {
+        planned: row !== undefined,
+        people: row?.people ?? defaultPeople,
+        items: sideRows
+          .filter((item) => item.date === date && item.meal === meal)
+          .flatMap((item) => {
+            const dish = byId.get(item.recipeId);
+            return dish ? [{ position: item.position, recipe: dish, portions: item.portions }] : [];
+          }),
+        leftoverPortions: row?.leftoverPortions ?? null,
+        fromFreezer: recipe !== null,
+        recipe,
+        away: row?.awayKind && (awayKinds as readonly string[]).includes(row.awayKind) ? { kind: row.awayKind as AwayKind, note: row.awayNote } : null,
+        lastNight: (before?.recipeId && !before.fromFreezer && byId.get(before.recipeId)) || null,
+      };
+    };
+
+    const days: WeekDay[] = dates.map((date) => {
+      const row = rowOf(date, dinnerMeal);
       const dinner = (row?.recipeId && byId.get(row.recipeId)) || null;
       const meals = kids.map((kid) => {
-        const childRow = childRows.find((day) => day.childId === kid.id && day.date === date);
+        const childRow = childRows.find((day) => day.childId === kid.id && day.date === date && day.meal === dinnerMeal);
         const recipe = (childRow?.recipeId && byId.get(childRow.recipeId)) || null;
         const byDefault = !childRow && kid.sameAsDinnerByDefault && dinner !== null;
         const kind: ChildDayKind = childRow?.kind === "same-as-dinner" || byDefault ? "same-as-dinner" : recipe ? "recipe" : "empty";
-        return { childId: kid.id, kind, recipe, fromFreezer: kind === "recipe" && childRow?.fromFreezer === true };
+        return {
+          childId: kid.id,
+          kind,
+          recipe,
+          fromFreezer: kind === "recipe" && childRow?.fromFreezer === true,
+          ...Object.fromEntries(small.map((meal) => [meal, childMealOf(kid.id, date, meal)])),
+        };
       });
       const away = !dinner && row?.awayKind && (awayKinds as readonly string[]).includes(row.awayKind) ? { kind: row.awayKind as AwayKind, note: row.awayNote } : null;
       return {
@@ -159,19 +206,22 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
         people: row?.people ?? defaultPeople,
         dinner,
         // Side dishes belong to a dinner; left over from a dinner that went away (its recipe deleted), they don't count.
-        sides: (dinner ? sideRows.filter((side) => side.date === date) : []).flatMap((side) => {
+        sides: (dinner ? sideRows.filter((side) => side.date === date && side.meal === dinnerMeal) : []).flatMap((side) => {
           const recipe = byId.get(side.recipeId);
           return recipe ? [{ position: side.position, recipe }] : [];
         }),
         away,
         fromFreezer: dinner !== null && row!.fromFreezer,
-        extraPortions: meals.filter((meal) => meal.kind === "same-as-dinner").length * sameAsDinnerPortion, children: meals };
+        extraPortions: meals.filter((meal) => meal.kind === "same-as-dinner").length * sameAsDinnerPortion,
+        children: meals,
+        ...Object.fromEntries(small.map((meal) => [meal, smallMealOf(date, meal)])),
+      };
     });
 
     // A child who eats the dinner by default, on a day with no dinner and nothing set for them, is left out of the plan,
     // so Create week knows the dinner it adds is their meal too.
     const followsLater = (childId: string, date: string) =>
-      kids.find((kid) => kid.id === childId)!.sameAsDinnerByDefault && !childRows.some((row) => row.childId === childId && row.date === date);
+      kids.find((kid) => kid.id === childId)!.sameAsDinnerByDefault && !childRows.some((row) => row.childId === childId && row.date === date && row.meal === dinnerMeal);
     const plan: PlanDay[] = days.map((day) => ({
       date: day.date,
       dinner: day.dinner,
@@ -210,8 +260,8 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
     return { kids, recipeRows, summaries, forChildren, babyOnly, days, plan, ordered, childNames, freezer, childFreezer, categories };
   }
 
-  async function loadWeek(kitchenId: string, monday: string, today: string, language: Language = "en"): Promise<WeekView> {
-    const { kids, summaries, forChildren, babyOnly, days, plan, ordered, childNames, freezer, childFreezer, categories } = await loadPlan(kitchenId, monday);
+  async function loadWeek(kitchenId: string, monday: string, today: string, language: Language = "en", mealsOn: readonly Meal[] = [dinnerMeal]): Promise<WeekView> {
+    const { kids, summaries, forChildren, babyOnly, days, plan, ordered, childNames, freezer, childFreezer, categories } = await loadPlan(kitchenId, monday, mealsOn);
     const statuses = checkRules(ordered, plan);
     const hiddenCategories = await hiddenCategoryList(database, kitchenId);
 
@@ -314,7 +364,7 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
         }
         const [kid] = await tx.select({ byDefault: children.sameAsDinnerByDefault }).from(children).where(eq(children.id, childId));
         // A child who eats the dinner by default needs a row saying "nothing" on that day.
-        if (kind === "empty" && !kid?.byDefault) {
+        if (kind === "empty" && !(meal === dinnerMeal && kid?.byDefault)) {
           await tx.delete(childMeals).where(and(eq(childMeals.childId, childId), eq(childMeals.date, date), eq(childMeals.meal, meal)));
         } else {
           await tx
@@ -333,8 +383,8 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
   routes.get("/api/plan/weeks/:monday", member, async (c) => {
     const monday = c.req.param("monday");
     if (!isDate(monday) || mondayOf(monday) !== monday) return c.json({ error: "A week starts on a Monday (YYYY-MM-DD)." }, 400);
-    const { kitchenId, language } = c.get("member");
-    return c.json(await loadWeek(kitchenId, monday, todayFrom(c.req.query("today")), language));
+    const { kitchenId, language, meals } = c.get("member");
+    return c.json(await loadWeek(kitchenId, monday, todayFrom(c.req.query("today")), language, meals));
   });
 
   routes.put("/api/plan/days/:date", member, async (c) => {
@@ -403,9 +453,11 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
     return c.body(null, 204);
   });
 
-  routes.put("/api/plan/days/:date/children/:childId", member, async (c) => {
-    const date = c.req.param("date");
+  const putChildMeal = (meal: Meal | null) => async (c: Context<MemberEnv>) => {
+    const date = c.req.param("date") ?? "";
     if (!isDate(date)) return c.json({ error: "Pick a date." }, 400);
+    const asked = meal ?? mealOff(c);
+    if (typeof asked !== "string") return c.json(asked, 400);
     const { kitchenId } = c.get("member");
     const childId = await ownChildId(kitchenId, c.req.param("childId"));
     if (!childId) return c.json({ error: "No such child." }, 404);
@@ -418,9 +470,179 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
       if (!recipeId) return c.json({ error: "No such recipe." }, 404);
     }
     const fromFreezer = kind === "recipe" && body.fromFreezer === true;
-    if (!(await setChildDay(childId, date, kind, recipeId, fromFreezer, c.get("member").userId))) return c.json({ error: "None of that dish is left in her freezer." }, 409);
+    if (!(await setChildDay(childId, date, kind, recipeId, fromFreezer, c.get("member").userId, asked))) return c.json({ error: "None of that dish is left in her freezer." }, 409);
+    return c.body(null, 204);
+  };
+  routes.put("/api/plan/days/:date/children/:childId", member, putChildMeal(dinnerMeal));
+
+  /** The lunch or breakfast in the path, or an error when it is neither, or the kitchen doesn't plan it. */
+  function mealOff(c: Context<MemberEnv>): SmallMealName | { error: string } {
+    const meal = c.req.param("meal");
+    if (!(smallMeals as readonly (string | undefined)[]).includes(meal)) return { error: "Pick lunch or breakfast." };
+    if (!c.get("member").meals.includes(meal as Meal)) return { error: `${meal === "lunch" ? "Lunch" : "Breakfast"} is off in this kitchen. Turn it on under Meals on your profile.` };
+    return meal as SmallMealName;
+  }
+
+  /**
+   * Changes a lunch or breakfast in one go: leftovers, the freezer, away and dishes rule each other out.
+   * A portion from the freezer goes back when the meal stops being it. `then` runs in the same transaction.
+   * Returns false, changing nothing, when the freezer has none of that dish left.
+   */
+  async function changeMeal(kitchenId: string, date: string, meal: SmallMealName, change: MealChange, by: string | null, then?: (tx: Queries) => Promise<void>) {
+    return db
+      .transaction(async (tx) => {
+        const [old] = await tx
+          .select({ recipeId: planMeals.recipeId, fromFreezer: planMeals.fromFreezer })
+          .from(planMeals)
+          .where(and(eq(planMeals.kitchenId, kitchenId), eq(planMeals.date, date), eq(planMeals.meal, meal)))
+          .for("update");
+        const oldFrozen = old?.fromFreezer && old.recipeId ? old.recipeId : null;
+        const replaces = change.leftoverPortions != null || change.away != null || change.dishes === true;
+        const frozen = "freezerRecipeId" in change ? (change.freezerRecipeId ?? null) : replaces ? null : oldFrozen;
+        if (frozen !== oldFrozen) {
+          if (oldFrozen) await addPortions(tx, kitchenId, oldFrozen, 1, by);
+          if (frozen && !(await takePortion(tx, kitchenId, frozen, by))) tx.rollback();
+        }
+        const set: Partial<typeof planMeals.$inferInsert> = {};
+        if (change.people !== undefined) set.people = change.people;
+        if (frozen !== oldFrozen || replaces) Object.assign(set, { recipeId: frozen, fromFreezer: frozen !== null });
+        if ("leftoverPortions" in change || frozen || replaces) set.leftoverPortions = change.leftoverPortions ?? null;
+        if ("away" in change || frozen || replaces) Object.assign(set, { awayKind: change.away?.kind ?? null, awayNote: change.away?.note ?? "" });
+        await tx
+          .insert(planMeals)
+          .values({ kitchenId, date, meal, people: defaultPeople, ...set })
+          .onConflictDoUpdate({ target: [planMeals.kitchenId, planMeals.date, planMeals.meal], set: Object.keys(set).length ? set : { people: sql`${planMeals.people}` } });
+        if (change.leftoverPortions != null || change.away != null || frozen) await deleteItems(tx, kitchenId, date, meal);
+        await then?.(tx);
+        return true;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof TransactionRollbackError) return false;
+        throw error;
+      });
+  }
+
+  /** Portions of a lunch dish: null feeds the meal's people; otherwise whole slices, half a portion each. */
+  const readPortions = (value: unknown): number | null | undefined =>
+    value === null || value === undefined ? null : typeof value === "number" && value > 0 && value <= maxPeople && Number.isInteger(value * slicesPerPortion) ? value : undefined;
+
+  const readMealDate = (c: Context<MemberEnv>) => {
+    const date = c.req.param("date") ?? "";
+    if (!isDate(date)) return { error: "Pick a date." };
+    const meal = mealOff(c);
+    return typeof meal === "string" ? { date, meal } : meal;
+  };
+
+  routes.put("/api/plan/days/:date/meals/:meal", member, async (c) => {
+    const at = readMealDate(c);
+    if ("error" in at) return c.json(at, 400);
+    const { date, meal } = at;
+    const { kitchenId, userId } = c.get("member");
+    const body = await readBody(c.req);
+    const change: MealChange = {};
+    if ("people" in body) {
+      const people = body.people;
+      if (!Number.isInteger(people) || (people as number) < 1 || (people as number) > maxPeople) return c.json({ error: `People must be a whole number from 1 to ${maxPeople}.` }, 400);
+      change.people = people as number;
+    }
+    if ("leftoverPortions" in body) {
+      const portions = body.leftoverPortions;
+      if (portions !== null && (!Number.isInteger(portions) || (portions as number) < 1 || (portions as number) > maxPeople)) return c.json({ error: `Leftovers must be a whole number of portions from 1 to ${maxPeople}.` }, 400);
+      change.leftoverPortions = portions as number | null;
+    }
+    if ("freezerRecipeId" in body) {
+      if (body.freezerRecipeId === null) change.freezerRecipeId = null;
+      else {
+        const id = await ownRecipeId(kitchenId, body.freezerRecipeId);
+        if (!id) return c.json({ error: "No such recipe." }, 404);
+        change.freezerRecipeId = id;
+      }
+    }
+    if ("away" in body) {
+      if (body.away === null) change.away = null;
+      else {
+        const away = (body.away ?? {}) as Body;
+        if (!(awayKinds as readonly string[]).includes(away.kind as string)) return c.json({ error: "Pick out, takeout or something else." }, 400);
+        const note = typeof away.note === "string" ? away.note.trim() : "";
+        if (note.length > maxAwayNote) return c.json({ error: "Keep the note short." }, 400);
+        change.away = { kind: away.kind as AwayKind, note };
+      }
+    }
+    if (!Object.keys(change).length) return c.json({ error: "Send people, leftovers, a dish from the freezer or away." }, 400);
+    if ([change.leftoverPortions, change.freezerRecipeId, change.away].filter((value) => value != null).length > 1) return c.json({ error: "Pick one: leftovers, the freezer or away." }, 400);
+    if (change.leftoverPortions != null) {
+      const [dinner] = await db
+        .select({ recipeId: planMeals.recipeId, fromFreezer: planMeals.fromFreezer })
+        .from(planMeals)
+        .where(and(eq(planMeals.kitchenId, kitchenId), eq(planMeals.date, addDays(date, -1)), eq(planMeals.meal, dinnerMeal)));
+      if (!dinner?.recipeId || dinner.fromFreezer) return c.json({ error: "Last night has no cooked dinner to keep leftovers from." }, 409);
+    }
+    if (!(await changeMeal(kitchenId, date, meal, change, userId))) return c.json({ error: "None of that dish is left in the freezer." }, 409);
     return c.body(null, 204);
   });
+
+  // Clears the meal: a weekend lunch goes away again, a portion from the freezer goes back.
+  routes.delete("/api/plan/days/:date/meals/:meal", member, async (c) => {
+    const at = readMealDate(c);
+    if ("error" in at) return c.json(at, 400);
+    const { kitchenId, userId } = c.get("member");
+    await changeMeal(kitchenId, at.date, at.meal, { freezerRecipeId: null }, userId, async (tx) => {
+      await deleteItems(tx, kitchenId, at.date, at.meal);
+      await tx.delete(planMeals).where(and(eq(planMeals.kitchenId, kitchenId), eq(planMeals.date, at.date), eq(planMeals.meal, at.meal)));
+    });
+    return c.body(null, 204);
+  });
+
+  routes.post("/api/plan/days/:date/meals/:meal/items", member, async (c) => {
+    const at = readMealDate(c);
+    if ("error" in at) return c.json(at, 400);
+    const { kitchenId, userId } = c.get("member");
+    const body = await readBody(c.req);
+    const recipeId = await ownRecipeId(kitchenId, body.recipeId);
+    if (!recipeId) return c.json({ error: "No such recipe." }, 404);
+    const portions = readPortions(body.portions);
+    if (portions === undefined) return c.json({ error: `Portions must be whole slices, up to ${maxPeople}.` }, 400);
+    let full = false;
+    await changeMeal(kitchenId, at.date, at.meal, { dishes: true }, userId, async (tx) => {
+      const items = await tx
+        .select({ position: planItems.position })
+        .from(planItems)
+        .where(and(eq(planItems.kitchenId, kitchenId), eq(planItems.date, at.date), eq(planItems.meal, at.meal)));
+      if ((full = items.length >= maxMealItems)) return;
+      const position = Math.max(-1, ...items.map((item) => item.position)) + 1;
+      await tx.insert(planItems).values({ kitchenId, date: at.date, meal: at.meal, position, recipeId, portions });
+    });
+    if (full) return c.json({ error: `A meal can have at most ${maxMealItems} dishes.` }, 409);
+    return c.body(null, 204);
+  });
+
+  routes.put("/api/plan/days/:date/meals/:meal/items/:position", member, async (c) => {
+    const at = readMealDate(c);
+    if ("error" in at) return c.json(at, 400);
+    const position = Number(c.req.param("position"));
+    const portions = readPortions((await readBody(c.req)).portions);
+    if (portions === undefined) return c.json({ error: `Portions must be whole slices, up to ${maxPeople}.` }, 400);
+    const [row] = await db
+      .update(planItems)
+      .set({ portions })
+      .where(and(eq(planItems.kitchenId, c.get("member").kitchenId), eq(planItems.date, at.date), eq(planItems.meal, at.meal), eq(planItems.position, Number.isInteger(position) ? position : -1)))
+      .returning({ position: planItems.position });
+    if (!row) return c.json({ error: "No such dish." }, 404);
+    return c.body(null, 204);
+  });
+
+  routes.delete("/api/plan/days/:date/meals/:meal/items/:position", member, async (c) => {
+    const at = readMealDate(c);
+    if ("error" in at) return c.json(at, 400);
+    const position = Number(c.req.param("position"));
+    if (!Number.isInteger(position)) return c.json({ error: "No such dish." }, 404);
+    await db
+      .delete(planItems)
+      .where(and(eq(planItems.kitchenId, c.get("member").kitchenId), eq(planItems.date, at.date), eq(planItems.meal, at.meal), eq(planItems.position, position)));
+    return c.body(null, 204);
+  });
+
+  routes.put("/api/plan/days/:date/meals/:meal/children/:childId", member, putChildMeal(null));
 
   routes.post("/api/plan/suggestions/accept", member, async (c) => {
     const { kitchenId } = c.get("member");
@@ -530,6 +752,55 @@ export function createWeekRoutes({ database, now }: AppDependencies) {
     const today = todayFrom((await readBody(c.req)).today);
     const result: ReduceWaste = reduceWaste(await plannerInput(c.get("member").kitchenId, monday, today, c.get("member").language));
     return c.json(result);
+  });
+
+  // Fill empty lunches ("empty") or New lunch week ("all"): Monday to Friday, plain code, every lunch editable after.
+  routes.post("/api/plan/weeks/:monday/lunches", member, async (c) => {
+    const monday = c.req.param("monday");
+    if (!isDate(monday) || mondayOf(monday) !== monday) return c.json(mondayError, 400);
+    const { kitchenId, userId, language, meals } = c.get("member");
+    if (!meals.includes("lunch")) return c.json({ error: "Lunch is off in this kitchen. Turn it on under Meals on your profile." }, 400);
+    const body = await readBody(c.req);
+    if (body.mode !== "empty" && body.mode !== "all") return c.json({ error: "Fill the empty lunches or make a new lunch week." }, 400);
+    const [input, { days, summaries }, beforeRows] = await Promise.all([
+      plannerInput(kitchenId, monday, todayFrom(body.today), language),
+      loadPlan(kitchenId, monday, [dinnerMeal, "lunch"]),
+      db
+        .select({ recipeId: planItems.recipeId })
+        .from(planItems)
+        .where(and(eq(planItems.kitchenId, kitchenId), eq(planItems.date, addDays(monday, -1)), eq(planItems.meal, "lunch"))),
+    ]);
+    const linesOf = new Map(input.recipes.map((recipe) => [recipe.id, recipe]));
+    const weekdays = days.slice(0, 5);
+    const result = fillLunches({
+      mode: body.mode,
+      days: weekdays.map((day) => ({ date: day.date, people: day.lunch!.people, planned: day.lunch!.planned, recipeIds: day.lunch!.items.map((item) => item.recipe.id) })),
+      before: beforeRows.map((row) => row.recipeId),
+      dinners: Object.fromEntries(weekdays.map((day) => [addDays(day.date, -1), day.lunch!.lastNight])),
+      recipes: summaries.map((summary) => ({ ...summary, ingredientIds: (linesOf.get(summary.id)?.lines ?? []).map((line) => line.ingredient.id) })),
+      spare: [...leftoverIngredients(input.days, input.children, linesOf)],
+      language,
+    });
+    for (const fill of result.fills) {
+      const write = async (tx: Queries) => {
+        await deleteItems(tx, kitchenId, fill.date, "lunch");
+        if (fill.items.length) await tx.insert(planItems).values(fill.items.map((item, position) => ({ kitchenId, date: fill.date, meal: "lunch" as const, position, ...item })));
+      };
+      if (body.mode === "empty") {
+        // Only a lunch with no row is filled, even if someone planned it a moment ago.
+        await db.transaction(async (tx) => {
+          const [made] = await tx
+            .insert(planMeals)
+            .values({ kitchenId, date: fill.date, meal: "lunch", people: weekdays.find((day) => day.date === fill.date)!.lunch!.people, leftoverPortions: fill.leftoverPortions })
+            .onConflictDoNothing()
+            .returning({ date: planMeals.date });
+          if (made) await write(tx);
+        });
+      } else {
+        await changeMeal(kitchenId, fill.date, "lunch", fill.leftoverPortions ? { leftoverPortions: fill.leftoverPortions } : { dishes: true }, userId, write);
+      }
+    }
+    return c.json({ note: result.note });
   });
 
   // Takes back what Create week put in, leaving any day changed since then as it is.

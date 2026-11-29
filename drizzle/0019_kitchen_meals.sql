@@ -1,0 +1,2 @@
+ALTER TABLE "kitchens" ADD COLUMN "meals" text[] DEFAULT '{dinner}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "kitchens" ADD CONSTRAINT "kitchens_meals" CHECK ("kitchens"."meals" <@ array['breakfast','lunch','dinner']::text[] and 'dinner' = any("kitchens"."meals"));

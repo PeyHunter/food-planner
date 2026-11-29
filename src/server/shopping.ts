@@ -5,7 +5,7 @@ import { maxWord, nemligLink, type Remembered } from "../shared/nemlig.ts";
 import type { Meal, ShopSection } from "../shared/recipes.ts";
 import { buildShoppingList, restOfWeek, type ShoppingDay, type ShoppingRecipe, type ShoppingView } from "../shared/shopping.ts";
 import type { Unit } from "../shared/units.ts";
-import { defaultPeople, isDate, mondayOf, weekDates } from "../shared/week.ts";
+import { addDays, defaultPeople, isDate, mondayOf, sameAsDinnerPortion, smallMeals, weekDates } from "../shared/week.ts";
 import type { AppDependencies } from "./app.ts";
 import { kitchenMember, type MemberEnv } from "./recipes.ts";
 import { sameGroceryAs } from "./same-grocery.ts";
@@ -27,31 +27,54 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
   const routes = new Hono<MemberEnv>();
   const member = kitchenMember({ database, now });
 
-  /** The planned days, each with its dinner and child meals, ready for the list builder. */
-  async function loadDays(kitchenId: string, dates: string[], meal: Meal = "dinner"): Promise<ShoppingDay[]> {
+  /**
+   * The planned days, each with its dinner, child meals, and the lunches and breakfasts the kitchen plans, ready for the
+   * list builder. Leftovers are bought with the dinner that makes them, so the day after each date counts too.
+   */
+  async function loadDays(kitchenId: string, dates: string[], mealsOn: Meal[] = ["dinner"]): Promise<ShoppingDay[]> {
     if (!dates.length) return [];
-    const [dayRows, childRows, sideRows, kids] = await Promise.all([
+    const small = smallMeals.filter((meal) => mealsOn.includes(meal));
+    const meals: Meal[] = ["dinner", ...small];
+    const withNext = [...new Set([...dates, ...dates.map((date) => addDays(date, 1))])];
+    const [allRows, allChildRows, allItemRows, kids] = await Promise.all([
       db
         .select()
         .from(planMeals)
-        .where(and(eq(planMeals.kitchenId, kitchenId), eq(planMeals.meal, meal), inArray(planMeals.date, dates))),
+        .where(and(eq(planMeals.kitchenId, kitchenId), inArray(planMeals.meal, meals), inArray(planMeals.date, withNext))),
       db
-        .select({ childId: childMeals.childId, date: childMeals.date, kind: childMeals.kind, recipeId: childMeals.recipeId, name: children.name })
+        .select({ childId: childMeals.childId, date: childMeals.date, meal: childMeals.meal, kind: childMeals.kind, recipeId: childMeals.recipeId, fromFreezer: childMeals.fromFreezer, name: children.name })
         .from(childMeals)
         .innerJoin(children, eq(children.id, childMeals.childId))
-        .where(and(eq(children.kitchenId, kitchenId), eq(childMeals.meal, meal), inArray(childMeals.date, dates)))
+        .where(and(eq(children.kitchenId, kitchenId), inArray(childMeals.meal, meals), inArray(childMeals.date, dates)))
         .orderBy(asc(children.createdAt), asc(children.id)),
       db
         .select()
         .from(planItems)
-        .where(and(eq(planItems.kitchenId, kitchenId), eq(planItems.meal, meal), inArray(planItems.date, dates)))
+        .where(and(eq(planItems.kitchenId, kitchenId), inArray(planItems.meal, meals), inArray(planItems.date, dates)))
         .orderBy(asc(planItems.position)),
       db
         .select({ id: children.id, sameAsDinnerByDefault: children.sameAsDinnerByDefault })
         .from(children)
         .where(eq(children.kitchenId, kitchenId)),
     ]);
-    const recipeIds = [...new Set([...dayRows.map((row) => (row.fromFreezer ? null : row.recipeId)), ...sideRows.map((row) => row.recipeId), ...childRows.map((row) => (row.kind === "recipe" ? row.recipeId : null))].filter((id) => id !== null))];
+    const dayRows = allRows.filter((row) => row.meal === "dinner" && dates.includes(row.date));
+    const childRows = allChildRows.filter((row) => row.meal === "dinner");
+    const sideRows = allItemRows.filter((row) => row.meal === "dinner");
+    // A lunch that is leftovers, from the freezer or away has no dishes of its own.
+    const ownDishes = (row: (typeof allRows)[number] | undefined) => !row || (row.leftoverPortions === null && !row.fromFreezer && !row.awayKind);
+    const smallItems = allItemRows.filter((row) => row.meal !== "dinner" && ownDishes(allRows.find((meal) => meal.date === row.date && meal.meal === row.meal)));
+    const smallChildRows = allChildRows.filter((row) => row.meal !== "dinner");
+    const recipeIds = [
+      ...new Set(
+        [
+          ...dayRows.map((row) => (row.fromFreezer ? null : row.recipeId)),
+          ...sideRows.map((row) => row.recipeId),
+          ...smallItems.map((row) => row.recipeId),
+          ...childRows.map((row) => (row.kind === "recipe" ? row.recipeId : null)),
+          ...smallChildRows.map((row) => (row.kind === "recipe" && !row.fromFreezer ? row.recipeId : null)),
+        ].filter((id) => id !== null),
+      ),
+    ];
     const [recipeRows, lineRows] = recipeIds.length
       ? await Promise.all([
           db
@@ -88,8 +111,30 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
         ingredient: aliases.get(ingredient.id) ?? { ...ingredient, shopSection: ingredient.shopSection as ShopSection, packUnit: ingredient.packUnit as Unit | null },
       });
     }
+    // Each child eating the same as the grown-ups adds half a portion to that meal.
+    const sameAs = (date: string, meal: Meal) => smallChildRows.filter((row) => row.date === date && row.meal === meal && row.kind === "same-as-dinner").length * sameAsDinnerPortion;
     return dates.map((date) => {
       const row = dayRows.find((day) => day.date === date);
+      const tomorrow = addDays(date, 1);
+      const leftoverPortions = small.reduce((sum, meal) => {
+        const next = allRows.find((other) => other.date === tomorrow && other.meal === meal);
+        return sum + (next?.leftoverPortions ? next.leftoverPortions + sameAs(tomorrow, meal) : 0);
+      }, 0);
+      const mealItems = small.flatMap((meal) => {
+        const own = allRows.find((other) => other.date === date && other.meal === meal);
+        const people = own?.people ?? defaultPeople;
+        const scale = (people + sameAs(date, meal)) / people;
+        return smallItems
+          .filter((item) => item.date === date && item.meal === meal)
+          .flatMap((item) => {
+            const recipe = byId.get(item.recipeId);
+            return recipe ? [{ recipe, portions: (item.portions ?? people) * scale }] : [];
+          });
+      });
+      const smallChildMeals = smallChildRows.flatMap((meal) => {
+        const recipe = meal.date === date && meal.kind === "recipe" && !meal.fromFreezer && meal.recipeId ? byId.get(meal.recipeId) : undefined;
+        return recipe ? [{ childName: meal.name, recipe }] : [];
+      });
       const meals = childRows.filter((meal) => meal.date === date);
       // A child who eats the dinner by default does so on any day with a dinner and nothing else planned for them.
       const byDefault = row?.recipeId ? kids.filter((kid) => kid.sameAsDinnerByDefault && !meals.some((meal) => meal.childId === kid.id)).length : 0;
@@ -101,17 +146,21 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
         // Side dishes only count next to a dinner; one from the freezer still needs its salad bought.
         sides: row?.recipeId ? sideRows.filter((side) => side.date === date).flatMap((side) => byId.get(side.recipeId) ?? []) : [],
         sameAsDinner: meals.filter((meal) => meal.kind === "same-as-dinner").length + byDefault,
-        childMeals: meals.flatMap((meal) => {
-          const recipe = meal.kind === "recipe" && meal.recipeId ? byId.get(meal.recipeId) : undefined;
-          return recipe ? [{ childName: meal.name, recipe }] : [];
-        }),
+        childMeals: [
+          ...meals.flatMap((meal) => {
+            const recipe = meal.kind === "recipe" && meal.recipeId ? byId.get(meal.recipeId) : undefined;
+            return recipe ? [{ childName: meal.name, recipe }] : [];
+          }),
+          ...smallChildMeals,
+        ],
+        ...(small.length ? { leftoverPortions, mealItems } : {}),
       };
     });
   }
 
-  async function loadView(kitchenId: string, monday: string, dates: string[], language: Language = "en"): Promise<ShoppingView> {
+  async function loadView(kitchenId: string, monday: string, dates: string[], mealsOn: Meal[], language: Language = "en"): Promise<ShoppingView> {
     const [days, tickRows, extraRows] = await Promise.all([
-      loadDays(kitchenId, dates),
+      loadDays(kitchenId, dates, mealsOn),
       db
         .select({ key: shoppingTicks.itemKey, cleared: shoppingTicks.cleared })
         .from(shoppingTicks)
@@ -153,8 +202,8 @@ export function createShoppingRoutes({ database, now }: AppDependencies) {
       dates = asked ? [...new Set(asked.split(","))].sort() : [];
       if (dates.some((date) => !week.includes(date))) return c.json({ error: "Pick days in that week." }, 400);
     }
-    const { kitchenId, language } = c.get("member");
-    return c.json(await loadView(kitchenId, monday, dates, language));
+    const { kitchenId, language, meals } = c.get("member");
+    return c.json(await loadView(kitchenId, monday, dates, meals, language));
   });
 
   // Sets a tick to the given state rather than flipping it, so two phones tapping at once agree.

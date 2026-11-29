@@ -72,6 +72,21 @@ describe("scaling", () => {
     expect(list.find((one) => one.ingredient.name === "Carrots")).toMatchObject({ amount: 90, unit: "g" });
     expect(list.find((one) => one.ingredient.name === "Cumin")).toMatchObject({ amount: 4, unit: "ml" });
   });
+
+  test("leftovers for the next day's lunch add their portions to the dinner, not its sides", () => {
+    const soup = recipe("Soup", 2, [[200, "g", carrot]]);
+    const salad = recipe("Salad", 2, [[100, "g", onion]]);
+    const days = [day("2026-03-02", soup, { sides: [salad], leftoverPortions: 3 })];
+    expect(line(days, "Carrots").amount).toBe(500);
+    expect(line(days, "Onion").amount).toBe(100);
+  });
+
+  test("lunch dishes count for their own portions and merge with the dinner", () => {
+    const soup = recipe("Soup", 2, [[200, "g", carrot]]);
+    const madder = recipe("Carrot rye", 1, [[30, "g", carrot]]);
+    const days = [day("2026-03-02", soup, { mealItems: [{ recipe: madder, portions: 1.5 }] }), day("2026-03-03", null, { mealItems: [{ recipe: madder, portions: 1 }] })];
+    expect(line(days, "Carrots")).toMatchObject({ amount: 275, meals: ["Mon: Soup", "Mon: Carrot rye", "Tue: Carrot rye"] });
+  });
 });
 
 describe("adding up", () => {

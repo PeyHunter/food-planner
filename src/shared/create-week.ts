@@ -2,13 +2,14 @@ import { fitsAge } from "./child-age.ts";
 import { translate } from "./i18n.ts";
 import type { Language } from "./profile.ts";
 import { isBabyOnly } from "./rule-swaps.ts";
-import { checkRules, matches, mealOf, type Dish, type PlanDay, type Rule, type RuleStatus } from "./rules.ts";
+import { checkRules, matches, mealOf, servesDinner, type Dish, type PlanDay, type Rule, type RuleStatus } from "./rules.ts";
 import { buildShoppingList, type ShoppingDay, type ShoppingRecipe } from "./shopping.ts";
 import { addDays, isChildRecipe } from "./week.ts";
 
 export type PlannerRecipe = Dish &
   ShoppingRecipe & {
     lastMadeOn: string | null;
+    meals: readonly string[];
     ageFromMonths: number | null;
     ageToMonths: number | null;
   };
@@ -56,7 +57,7 @@ export function createWeek({ rules, days, recipes, children, today, language = "
   }
   const recent = addDays(today, -recentDays);
   const ordered = recipes
-    .filter((recipe) => recipe.lastMadeOn === null || recipe.lastMadeOn < recent)
+    .filter((recipe) => servesDinner(recipe) && (recipe.lastMadeOn === null || recipe.lastMadeOn < recent))
     .sort((a, b) => (a.lastMadeOn ?? "").localeCompare(b.lastMadeOn ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
 
   const open = plan.filter((day) => day.date >= today);
@@ -147,7 +148,7 @@ export function toShoppingDays(plan: PlannerDay[], children: PlannerChild[], byI
 }
 
 /** Ingredients the shopping list would buy more of than the planned meals use. */
-function leftoverIngredients(plan: PlannerDay[], children: PlannerChild[], byId: Map<string, PlannerRecipe>) {
+export function leftoverIngredients(plan: PlannerDay[], children: PlannerChild[], byId: Map<string, PlannerRecipe>) {
   return new Set(
     buildShoppingList(toShoppingDays(plan, children, byId))
       .flatMap((section) => section.lines)

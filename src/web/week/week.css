@@ -142,6 +142,30 @@
 .week .away-icon{font-size:2rem}
 .week .away-pick{display:grid;gap:.5rem;margin-block-end:.75rem}
 
+/* Lunch and breakfast: smaller lines under the dinner, each with its own people count */
+.week .meal-line{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;padding:.3rem .3rem .3rem .7rem;border:var(--line-thin) solid var(--ink);border-radius:.9rem;background:var(--mint-soft);font-size:.88rem}
+.week .meal-open{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem;flex:1 1 9rem;min-block-size:2.75rem;padding:0;border:0;background:none;font-weight:700;text-align:start}
+.week .meal-open b{font-weight:800;white-space:nowrap}
+.week .meal-open .meal{flex:1 1 6rem}
+.week .meal-line.nothing .meal{color:var(--muted)}
+.week .meal-line .ppl{font-size:.82rem}
+.week .meal-line .ppl button{inline-size:2.5rem;block-size:2.5rem}
+.week .add-meal{justify-self:start;min-block-size:2.75rem;padding:.3rem .9rem;border:var(--line) dashed var(--ink);border-radius:999px;background:var(--paper);font-weight:800;font-size:.88rem}
+.week .kid.kid-meal{font-size:.86rem}
+.week .fill-lunches{display:grid;gap:.5rem}
+.week .fill-lunches [role=status]{scroll-margin-block:1rem 7rem}
+.week .fill-lunches .filled{padding:.7rem .8rem;border:var(--line) solid var(--ink);border-radius:1.2rem;background:var(--mint-soft);box-shadow:var(--pop-sm);font-weight:700;line-height:1.3}
+.week .leftover-pick{display:grid;gap:.5rem;padding:.8rem;border:var(--line-thin) dashed var(--ink);border-radius:1.2rem;background:color-mix(in oklab,var(--sky) 25%,var(--paper))}
+.week .leftover-pick .hint{margin:0}
+.week .leftover-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.week .leftover-row .ppl{margin-inline-start:0;padding-inline:.2rem}
+.week .meal-items{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+.week .meal-items li{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;font-weight:700}
+.week .meal-items li>span{flex:1 1 8rem}
+.week .meal-items .plate{inline-size:2.4rem;block-size:2.4rem}
+.week .madder-pick,.week .madder-group{display:grid;gap:.5rem}
+.week .madder-group h4{margin:0;font-size:.85rem;font-weight:800}
+
 /* Computers: day cards flow down columns, so a short day never leaves a hole next to a tall one. */
 @media (min-width:60rem){
   .week .days{display:block;columns:2;column-gap:.9rem}
