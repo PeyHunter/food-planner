@@ -94,11 +94,11 @@ spec:
                   name: food-planner-secrets
                   key: MATHIAS_PASSWORD
                   optional: true
-            - name: ANNAA_PASSWORD
+            - name: ANNAK_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: food-planner-secrets
-                  key: ANNAA_PASSWORD
+                  key: ANNAK_PASSWORD
                   optional: true
             - name: JACOB_PASSWORD
               valueFrom:
