@@ -96,7 +96,7 @@ test("a child's recipe in the kitchen freezer shows in her freezer, not the kitc
 });
 
 // 0016 moves a child recipe's kitchen portions into the child's freezer, when the kitchen has exactly one child.
-test("the migration moves child recipes out of the kitchen freezer into the only child's freezer, and fixes the Anna A typo", async () => {
+test("the migration moves child recipes out of the kitchen freezer into the only child's freezer, and fixes the Anna A typo (0021 then removes Anna A and names the kitchen after Anna K)", async () => {
   const name = `test_${randomUUID().replaceAll("-", "")}`;
   const admin = new pg.Client({ connectionString: `${inject("postgresUrl")}/postgres` });
   await admin.connect();
@@ -144,7 +144,7 @@ test("the migration moves child recipes out of the kitchen freezer into the only
     { count: 1, recipe_id: aged },
     { count: 5, recipe_id: tagged },
   ]);
-  expect(await query(`SELECT display_name FROM users WHERE username = 'annaa'`)).toEqual([{ display_name: "Anna A" }]);
-  expect(await query(`SELECT name FROM kitchens WHERE id = $1`, [anna!.id])).toEqual([{ name: "Anna A and Jacob's kitchen" }]);
+  expect(await query(`SELECT display_name FROM users WHERE username = 'annaa'`)).toEqual([]);
+  expect(await query(`SELECT name FROM kitchens WHERE id = $1`, [anna!.id])).toEqual([{ name: "Anna K and Jacob's kitchen" }]);
   await database.close();
 });

@@ -52,7 +52,7 @@ test("no login is in two kitchens", () => {
 });
 
 test("both Anna kitchens get the five extra recipes", () => {
-  const ready = readKitchens({ ...home, ANNAD_PASSWORD: "c", MATHIAS_PASSWORD: "d", ANNAA_PASSWORD: "e", JACOB_PASSWORD: "f" });
+  const ready = readKitchens({ ...home, ANNAD_PASSWORD: "c", MATHIAS_PASSWORD: "d", ANNAK_PASSWORD: "e", JACOB_PASSWORD: "f" });
   expect(ready).toContainEqual(
     expect.objectContaining({
       name: "Anna D and Mathias's kitchen",
@@ -65,9 +65,9 @@ test("both Anna kitchens get the five extra recipes", () => {
   );
   expect(ready).toContainEqual(
     expect.objectContaining({
-      name: "Anna A and Jacob's kitchen",
+      name: "Anna K and Jacob's kitchen",
       people: [
-        { username: "annaa", password: "e", displayName: "Anna A" },
+        { username: "annak", password: "e", displayName: "Anna K" },
         { username: "jacob", password: "f" },
       ],
       extras: annaKitchenExtras,

@@ -32,7 +32,7 @@ export const kitchenConfigs: readonly KitchenConfig[] = [
   { logins: ["isabel", "christopher"], kids: [], language: "en" },
   { logins: ["magnus", "mads"], kids: [], language: "en" },
   { logins: ["annad", "mathias"], displayNames: { annad: "Anna D" }, kids: [], language: "en", extras: annaKitchenExtras },
-  { logins: ["annaa", "jacob"], displayNames: { annaa: "Anna A" }, kids: [], language: "en", extras: annaKitchenExtras },
+  { logins: ["annak", "jacob"], displayNames: { annak: "Anna K" }, kids: [], language: "en", extras: annaKitchenExtras },
   { logins: ["marieke"], kids: [], language: "en" },
   { logins: ["valdemar", "anna"], kids: ["Vilje", "Konrad"], language: "da" },
 ];
