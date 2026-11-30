@@ -87,7 +87,7 @@ From the user after seeing the designs. Full notes in `docs/design-feedback-2026
 - **What can I make?** under Recipes: type the ingredients in the kitchen and see recipes ranked by what is missing.
 - **Recipe photos swipe inline** on the recipe page: the main photo and the gallery are one horizontal strip. A tap still opens the full-screen viewer.
 - **Each child has her own freezer.** The Kids tab shows what is in it, what can be frozen for her (her freezable recipes), and a button to put a portion in. A child's week meal can be taken "from her freezer", which takes one portion out and adds nothing to the shopping list.
-- **Two more kitchens without kids**: Anna D + Mathias and Anna A + Jacob, two logins each, made at startup when their passwords are set.
+- **Two more kitchens without kids**: Anna D + Mathias and Anna K + Jacob, two logins each, made at startup when their passwords are set.
 - **Breakfast and lunch**: see the 2026-11-28 notes.
 
 ## Notes 2026-11-25 (overrides anything above that disagrees)

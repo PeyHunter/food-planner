@@ -4,6 +4,6 @@
 # and sets the password. With no names it does all eight kid-free logins. The work is in add-logins.sh.
 set -euo pipefail
 if [ $# -eq 0 ]; then
-  set -- isabel christopher magnus mads annad mathias annaa jacob
+  set -- isabel christopher magnus mads annad mathias annak jacob
 fi
 exec bash "$(dirname "$0")/add-logins.sh" "$@"
