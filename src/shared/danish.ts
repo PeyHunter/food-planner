@@ -224,13 +224,13 @@ export const danish: Record<string, string> = {
   "Anyone with this link can see the recipe, no login needed: {link}": "Alle med linket kan se opskriften uden at logge ind: {link}",
   "The link is off. Only you two can see this recipe.": "Linket er slået fra. Kun I to kan se opskriften.",
   "Make vegetarian": "Lav vegetarisk",
-  "A new vegetarian version of {title}. The original stays as it is.": "En ny vegetarisk udgave af {title}. Originalen bliver som den er.",
+  "Swaps the meat in {title}. You check it before it is saved.": "Skifter kødet ud i {title}. Du tjekker det, før det bliver gemt.",
   "Replace the meat with…": "Erstat kødet med…",
   Tofu: "Tofu",
   "e.g. chickpeas": "fx kikærter",
   "Making it… this can take a minute": "Laver den… det kan tage et minut",
   "Make it": "Lav den",
-  "The vegetarian version. Check it, fix anything that's wrong, then save it as a new recipe.": "Den vegetariske udgave. Tjek den, ret det der er forkert, og gem den som en ny opskrift.",
+  "The meat is swapped. Check it, fix anything that's wrong, then save. This changes the recipe itself.": "Kødet er skiftet ud. Tjek det, ret det der er forkert, og gem. Det ændrer selve opskriften.",
 
   // Shopping
   "{n} things": "{n} ting",

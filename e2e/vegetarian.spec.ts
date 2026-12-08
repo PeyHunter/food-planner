@@ -39,7 +39,7 @@ test("Make vegetarian shows only on grown-up meat recipes", async ({ page }) => 
 });
 
 // The server runs with PHOTO_RECIPE_FAKE (e2e/serve.ts), so any rewrite "comes back" as Granny's pancakes.
-test("Make vegetarian: pick what goes in place of the meat, check the new version and save it; the original stays", async ({ page }) => {
+test("Make vegetarian: pick what goes in place of the meat, check it and save it over the same recipe", async ({ page }) => {
   await logIn(page);
   const title = `Golden curry ${Date.now()}`;
   const curry = await make(page, recipe(title, ["Chicken"]));
@@ -56,8 +56,8 @@ test("Make vegetarian: pick what goes in place of the meat, check the new versio
   await page.screenshot({ path: "test-results/vegetarian-sheet.png" });
   await sheet.getByRole("button", { name: "Make it" }).click();
 
-  await expect(page.getByRole("heading", { name: "Check the recipe" })).toBeVisible();
-  await expect(page.getByText("The vegetarian version.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Edit recipe" })).toBeVisible();
+  await expect(page.getByText("The meat is swapped.")).toBeVisible();
   await expect(page.getByLabel("Name")).toHaveValue("Granny's pancakes");
   await expect(page.getByLabel("Keep the recipe pages as gallery photos")).toHaveCount(0);
   await expect(page.getByRole("img", { name: "New main photo" })).toHaveCount(0);
@@ -66,9 +66,12 @@ test("Make vegetarian: pick what goes in place of the meat, check the new versio
   await page.getByLabel("Name").fill(newTitle);
   await page.getByRole("button", { name: "Save recipe" }).click();
   await expect(page.getByRole("heading", { name: newTitle })).toBeVisible();
-  expect(page.url()).not.toContain(curry);
+  expect(page.url()).toContain(curry);
 
-  const original = await (await page.request.get(`/api/recipes/${curry}`)).json();
-  expect(original.title).toBe(title);
-  expect(original.types).toEqual(["Chicken"]);
+  const changed = await (await page.request.get(`/api/recipes/${curry}`)).json();
+  expect(changed.title).toBe(newTitle);
+  expect(changed.types).toContain("Vegetarian");
+  expect(changed.types).not.toContain("Chicken");
+  const all = await (await page.request.get(`/api/recipes?q=${encodeURIComponent(title)}`)).json();
+  expect(all).toHaveLength(1);
 });
