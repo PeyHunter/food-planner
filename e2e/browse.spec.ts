@@ -23,6 +23,8 @@ test("flip through the book, filter to Fish, swipe, and add a dish to Wednesday"
   await page.request.post(`/api/recipes/${id}/cooks`, { multipart: { madeOn: "2026-11-01" } });
   await page.request.post("/api/recipes", { data: recipe(cod, ["Fish"], [tag]) });
   await page.request.post("/api/recipes", { data: recipe(`C beef tray ${stamp}`, ["Meat"], [tag]) });
+  // Recipes made behind the app's back (like by another phone) show after a reload; the app keeps answers for 30 s.
+  await page.reload();
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Recipes" }).click();
   await page.getByRole("button", { name: "Book", exact: true }).click();

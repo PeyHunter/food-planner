@@ -104,7 +104,8 @@ function photoDraft({ recipe }: FromPhoto): Draft {
 }
 
 export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Prefill; fromPhoto?: FromPhoto }) {
-  const [draft, setDraft] = useState<Draft | undefined>(id ? undefined : fromPhoto ? photoDraft(fromPhoto) : start ? startDraft(start) : blank);
+  // With both an id and fromPhoto (Make vegetarian), the form edits that recipe but starts from the changed version.
+  const [draft, setDraft] = useState<Draft | undefined>(fromPhoto ? photoDraft(fromPhoto) : id ? undefined : start ? startDraft(start) : blank);
   const [categories, setCategories] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState("");
@@ -123,7 +124,7 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
   }, []);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || fromPhoto) return;
     getRecipe(id).then(
       (recipe) =>
         setDraft({
@@ -380,7 +381,7 @@ export function RecipeForm({ id, start, fromPhoto }: { id?: string; start?: Pref
         <legend>{t("Main photo")}</legend>
         {preview && <img className="preview" src={preview} alt={t("New main photo")} />}
         {started && photo === started && <p className="hint">{t("The dish picture from the book. Pick another photo if it isn't right.")}</p>}
-        {fromPhoto && !started && <p className="hint">{t("No dish picture on the page. Add one when you've made it.")}</p>}
+        {fromPhoto && !id && !started && <p className="hint">{t("No dish picture on the page. Add one when you've made it.")}</p>}
         <label className="ink-button white small file-button">
           {photo ? t("Pick another photo") : id ? t("Change main photo") : t("Pick a photo")}
           <input type="file" accept="image/*" aria-label="Main photo" onChange={(event) => setPhoto(event.target.files?.[0])} />

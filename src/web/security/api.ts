@@ -1,7 +1,7 @@
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import type { Activity, Device, Passkey, StepUpNeeded } from "../../shared/security.ts";
 import { t } from "../i18n.ts";
-import { call, json } from "../recipes/api.ts";
+import { call, forgetAnswers, json } from "../recipes/api.ts";
 
 /** The server wants "Confirm it's you" before it does this. */
 export class StepUpError extends Error {
@@ -15,6 +15,7 @@ export class StepUpError extends Error {
 
 /** Like `call`, but a 401 asking for "Confirm it's you" throws StepUpError so the caller can show the sheet and try again. */
 async function guarded<T>(path: string, init?: RequestInit): Promise<T> {
+  if ((init?.method ?? "GET") !== "GET") forgetAnswers();
   let response: Response;
   try {
     response = await fetch(path, init);

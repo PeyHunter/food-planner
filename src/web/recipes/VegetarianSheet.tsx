@@ -14,7 +14,7 @@ export const canMakeVegetarian = (recipe: Pick<Recipe, "types" | "ageFromMonths"
 // The draft waits here while the hash changes to the form, so back goes to the recipe page.
 let waiting: { recipeId: string; draft: PhotoRecipeDraft } | undefined;
 
-/** t("Make vegetarian") on the recipe page: asks what goes in place of the meat, then opens the new version in the edit form. */
+/** t("Make vegetarian") on the recipe page: asks what goes in place of the meat, then opens the recipe in the edit form with the meat swapped. */
 export function MakeVegetarian({ recipe }: { recipe: Pick<Recipe, "id" | "title" | "types" | "ageFromMonths" | "ageToMonths"> }) {
   const [open, setOpen] = useState(false);
   if (!canMakeVegetarian(recipe)) return null;
@@ -70,7 +70,7 @@ function VegetarianSheet({ recipe, onClose }: { recipe: Pick<Recipe, "id" | "tit
             {t("Close")}
           </button>
         </div>
-        <p className="hint">{t("A new vegetarian version of {title}. The original stays as it is.", { title: recipe.title })}</p>
+        <p className="hint">{t("Swaps the meat in {title}. You check it before it is saved.", { title: recipe.title })}</p>
         <fieldset disabled={making}>
           <legend>{t("Replace the meat with…")}</legend>
           {option("tofu", t("Tofu"))}
@@ -89,12 +89,12 @@ function VegetarianSheet({ recipe, onClose }: { recipe: Pick<Recipe, "id" | "tit
   );
 }
 
-/** #/recipes/<id>/vegetarian: the vegetarian version to check and save as a new recipe. After a reload the draft is gone, so it goes back to the recipe. */
+/** #/recipes/<id>/vegetarian: the recipe with the meat swapped, to check and save over the same recipe. After a reload the draft is gone, so it goes back to the recipe. */
 export function VegetarianDraftForm({ id }: { id: string }) {
   const [draft] = useState(() => (waiting?.recipeId === id ? waiting.draft : undefined));
   useEffect(() => {
     if (!draft) go(`/recipes/${id}`);
   }, [draft, id]);
   if (!draft) return null;
-  return <RecipeForm fromPhoto={{ ...draft, photos: [], intro: t("The vegetarian version. Check it, fix anything that's wrong, then save it as a new recipe.") }} />;
+  return <RecipeForm id={id} fromPhoto={{ ...draft, photos: [], intro: t("The meat is swapped. Check it, fix anything that's wrong, then save. This changes the recipe itself.") }} />;
 }

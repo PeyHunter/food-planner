@@ -17,6 +17,7 @@ A meal planner and recipe book for Peyton and Ronja (and their baby, Runi Lee). 
 ## Recipes
 
 - Title, a short **description** (a few lines about the dish), optional **time** in minutes (shown as "45 min" or "1 h 15 min"), **feeds N** (the amounts are written for N people, any N), one or more **main types** (Fish, Meat, Chicken, Vegetarian, Vegetables), free tags. Built-in tags: `freezable`, `kid-friendly`, `for Runi`.
+- **Make vegetarian** (grown-up recipes with meat or chicken): the cook picks tofu, vegetables or something else, and the same recipe opens in the edit form with the meat swapped. Saving changes that recipe; nothing is saved until the cook presses Save.
 - Ingredient lines: amount + unit + ingredient (from the shared ingredient list) + optional note ("finely chopped").
 - Steps as an ordered list.
 - One main dish photo plus a gallery of extra photos (ingredients, process, someone's handwritten recipe). Photos are resized on upload and stored on a volume.

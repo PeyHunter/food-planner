@@ -3,7 +3,30 @@ import type { Idea } from "../../shared/can-make.ts";
 import { isChildRecipe, type FreezerItem } from "../../shared/week.ts";
 import { locale, t } from "../i18n.ts";
 
+// Answers to GETs are kept for a short while, so going back to a screen shows at once instead of waiting on the server.
+// Any change (POST, PUT, DELETE) empties the store, so your own edits always show. Other people's edits show within
+// 30 seconds, or straight away when the app comes back to the front.
+const fresh = 30_000;
+const kept = new Map<string, { at: number; value: Promise<unknown> }>();
+export const forgetAnswers = () => kept.clear();
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && forgetAnswers());
+
+/** A GET with `cache: "no-store"` always asks the server: for screens that poll, like the shared shopping list. */
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const isRead = (init?.method ?? "GET") === "GET";
+  if (!isRead) forgetAnswers();
+  const keep = isRead && init?.cache !== "no-store";
+  const hit = keep ? kept.get(path) : undefined;
+  if (hit && Date.now() - hit.at < fresh) return hit.value as Promise<T>;
+  const value = send<T>(path, init);
+  if (keep) {
+    kept.set(path, { at: Date.now(), value });
+    value.catch(() => kept.get(path)?.value === value && kept.delete(path));
+  }
+  return value;
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, init);
@@ -51,6 +74,7 @@ export const saveShared = (token: string) => call<{ id: string; alreadyYours: bo
 
 /** XMLHttpRequest rather than fetch, because only it reports how much of the photo has been sent. `onProgress` gets 0 to 1. */
 export function uploadPhoto(recipeId: string, photo: File, role: "main" | "gallery", onProgress?: (sent: number) => void) {
+  forgetAnswers();
   const form = new FormData();
   form.set("photo", photo);
   form.set("role", role);

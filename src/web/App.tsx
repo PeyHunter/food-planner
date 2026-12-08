@@ -9,6 +9,7 @@ import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { cancelled, logInWithPasskey, passkeysWork } from "./security/api.ts";
 import "./security/security.css";
 import { KidNamesContext, KidsContext } from "./kitchen.ts";
+import { forgetAnswers } from "./recipes/api.ts";
 import { RecipesScreen } from "./recipes/RecipesScreen.tsx";
 import { ShoppingScreen } from "./shopping/ShoppingScreen.tsx";
 import { WeekScreen } from "./week/WeekScreen.tsx";
@@ -173,6 +174,7 @@ function HomeScreen({ me, onLoggedOut }: { me: Me; onLoggedOut: () => void }) {
   if (current.id !== "profile") lastTab.current = current;
   const logOut = async () => {
     await fetch("/api/logout", { method: "POST" });
+    forgetAnswers();
     // The next person to log in starts on Home, not on this person's last page. A link opened while logged out still works.
     window.history.replaceState(null, "", "#/home");
     onLoggedOut();
